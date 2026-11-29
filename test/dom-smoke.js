@@ -166,6 +166,10 @@ const check=(cond,msg)=>{console.log((cond?'PASS ':'FAIL ')+msg);if(!cond)proces
   check(JSON.parse(solo.w.localStorage.getItem('ff-prefs')).art===undefined||solo.$('#art [data-a="food"]').getAttribute('aria-pressed')==='true','food art is the default');
   check(solo.w.document.querySelectorAll('#cuisines .cz:not([hidden])').length===(solo.w.FFCuisines.seasonOpen('holiday')?8:7),'7 kitchens offered, plus the Holiday Bakery in season');
   check(solo.w.document.querySelectorAll('#cuisines .cz').length===8,'the Holiday Bakery exists, hidden out of season');
+  solo.$('#lvChip').click();await sleep(100);
+  check(!solo.$('#ovProfile').hidden&&solo.w.document.querySelectorAll('#pfBoards .bd').length===8&&solo.w.document.querySelectorAll('#pfAch li').length===8,'the level chip opens the cook profile: boards and achievements');
+  check(solo.w.document.querySelectorAll('#pfBoards .bd.locked').length===7,'a new cook has the first board; the rest are locked');
+  solo.$('#ovProfile [data-close]').click();await sleep(100);
   solo.$('#cuisines [data-c="japanese"]').click();
   check(JSON.parse(solo.w.localStorage.getItem('ff-prefs')).cuisine==='japanese'&&solo.$('#cuisines [data-c="japanese"]').getAttribute('aria-pressed')==='true','picking a cuisine saves it');
   solo.$('#cuisines [data-c="market"]').click();

@@ -675,6 +675,19 @@ input[aria-invalid="true"]{outline:2px solid var(--gold)}
 .toast{position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:35;background:var(--panel);border-radius:16px;padding:12px 14px;display:flex;align-items:center;gap:12px;box-shadow:0 10px 30px rgba(0,0,0,.35);width:min(400px,calc(100% - 32px))}
 .toast p{margin:0;flex:1;font-size:13px;line-height:1.35}
 .toast.tut{flex-wrap:wrap}
+#ovProfile .xpline{display:flex;align-items:center;gap:10px}#ovProfile .xpline .xpbar{flex:1;height:10px}#ovProfile .xpline small{flex:none;font-size:12px;color:var(--muted)}
+.pfnext{margin:6px 0 12px;font-size:13px;color:var(--muted)}
+.bds{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:8px;margin-bottom:12px}
+.bd{position:relative;display:flex;flex-direction:column;align-items:stretch;gap:4px;padding:6px;border-radius:12px;border:2px solid transparent;background:var(--well);color:var(--ink);font:700 12px var(--body,system-ui);cursor:pointer;min-height:44px}
+.bd canvas{width:100%;height:auto;border-radius:8px}
+.bd[aria-pressed="true"]{border-color:var(--gold)}
+.bd.locked canvas{opacity:.45}.bd .lockbadge{position:absolute;top:10px;right:10px}
+.achs{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.achs li{display:flex;align-items:center;gap:10px;background:var(--well);border-radius:12px;padding:8px 10px}
+.achs li div{flex:1;min-width:0}.achs li b{display:block;font-size:13px}.achs li span{display:block;font-size:12px;color:var(--muted)}
+.achs li em{font-style:normal;font-size:12px;font-weight:800;color:var(--muted)}
+.achs .medal{font-size:20px;color:var(--muted)}.achs li.got .medal,.achs li.got em{color:var(--gold)}
+.levelup.ach b{color:var(--accent-text)}
 .toast.seasonnote{border:2px solid var(--gold);z-index:45;width:min(420px,calc(100% - 32px))}.toast.seasonnote b{color:var(--accent-text)}.toast.seasonnote .gmi-x{background:none;border:0;color:var(--muted);font-size:22px;min-width:40px;min-height:40px}
 .cz .seatag{display:block;font-style:normal;font-size:10px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--accent-text);margin-top:2px}
 .snow{position:absolute;inset:0;pointer-events:none;z-index:2;overflow:hidden;opacity:.4;
@@ -785,6 +798,18 @@ html.calm .fly{transition:none}html.calm .movepad.reversed{animation:none}html.c
   </div>
 </div>
 
+<!-- cook profile -->
+<div class="overlay sheet" id="ovProfile" hidden>
+  <div class="card">
+    <div class="cardhead"><h2 id="pfLevel">Lv 1</h2><button class="x" data-close aria-label="Close"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+    <div class="xpline"><i class="xpbar" aria-hidden="true"><i id="pfFill"></i></i><small id="pfXp"></small></div>
+    <p class="pfnext" id="pfNext"></p>
+    <div class="lab">Board</div>
+    <div class="bds" id="pfBoards"></div>
+    <div class="lab">Achievements <span class="free" id="pfAchN"></span></div>
+    <ul class="achs" id="pfAch"></ul>
+  </div>
+</div>
 <!-- start -->
 <div class="overlay sheet" id="ovStart" hidden>
   <div class="snow" id="snow" hidden aria-hidden="true"></div>
@@ -1050,6 +1075,7 @@ html.calm .fly{transition:none}html.calm .movepad.reversed{animation:none}html.c
     <div class="rankline rating" id="eRating" hidden></div>
     <div class="xpline" id="eXp" hidden><b id="eXpGain"></b><i class="xpbar" aria-hidden="true"><i id="eXpFill"></i></i><span id="eXpLv"></span></div>
     <div class="levelup" id="eLevelUp" hidden></div>
+    <div class="levelup ach" id="eAch" hidden></div>
     <div class="results">
       <div><b id="eTime">0:00</b><span>Time</span></div>
       <div><b id="eChain">1</b><span>Best chain</span></div>
@@ -1095,6 +1121,7 @@ html.calm .fly{transition:none}html.calm .movepad.reversed{animation:none}html.c
 <script src="js/ui/pest.js"></script>
 <script src="js/names.js"></script>
 <script src="js/progress.js"></script>
+<script src="js/cosmetics.js"></script>
 <script src="js/tutorial.js"></script>
 <script src="js/app.js"></script>
 </body>

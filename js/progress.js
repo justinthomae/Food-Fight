@@ -52,8 +52,11 @@
     if(!vet)Object.keys(KITCHEN_LV).forEach(k=>{if(KITCHEN_LV[k]===lv)out.push({kind:'kitchen',key:k,text:`New kitchen: ${nm('kitchen',k)}`})});
     TITLES.forEach(([n,t])=>{if(n===lv&&n>1)out.push({kind:'title',key:t,text:`New title: ${t}`})});
     EMOTES.forEach((e,i)=>{if(e.lv===lv&&lv>1)out.push({kind:'emote',key:i,text:`New emote: “${e.t}”`})});
+    if(extra)try{out.push(...extra(lv))}catch(e){}
     return out;
   }
+  // other unlocks by level (board backgrounds from js/cosmetics.js) join the level-up list
+  let extra=null;
   function nextReward(names){for(let lv=level()+1;lv<=40;lv++){const r=rewardsAt(lv,names);if(r.length)return {level:lv,rewards:r}}return null}
 
   // the server's answer after a game ({xp, xp_total}) or a progress fetch ({xp_total})
@@ -103,6 +106,7 @@
 
   root.FFProgress={levelOf,xpFor,level,title,bar,lockLevel,unlocked,rewardsAt,nextReward,apply,refresh,link,
     onChange(f){listeners.add(f);return()=>listeners.delete(f)},
+    setExtraRewards(f){extra=f},
     get veteran(){return !!st.veteran},EMOTES,TITLES,STARTER_MODES,MODE_LV,
     daily,dailyState,recordDaily,dayKey,msToNextDay,
     _reset(v){st=Object.assign({xp:0,veteran:false,at:0},v||{});save(KEY,st)}};

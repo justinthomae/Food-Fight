@@ -1,6 +1,6 @@
 // Food Fight UI: drawing, input, settings, practice mode and the online lobby.
 (function(){
-const VERSION='1.28.0';
+const VERSION='1.29.0';
 let spec=null; // board being spectated after you're knocked out
 // how far we are between two 60Hz game steps (0..1): drawing uses it so motion is smooth on 90/120/144Hz screens too
 let ALPHA=0,lastDraw=performance.now(),drawDt=16,SIDEW=0;
@@ -299,11 +299,11 @@ const ixo=x=>{if(!x||!ALPHA)return x||0;const s=Math.sign(x),v=x-s*.3*ALPHA;retu
 const iyo=y=>{if(!y||!ALPHA)return y||0;if(y<0)return Math.min(0,y+Math.max(.3,-y*.1)*ALPHA);return Math.max(0,y-.3*ALPHA)};
 function render(){
   const W=S*COLS,H=S*ROWS;
-  ctx.fillStyle=TOK.well;ctx.fillRect(0,0,W,H);
+  const BL=boardLook();ctx.fillStyle=BL.well;ctx.fillRect(0,0,W,H);
   if(!G)return;
   const mu=MODE_UI[G.variant];if(mu&&mu.render){mu.render();return}
   const B=spec||G.player,mine=B===G.player,ro=Math.min(.999,B.rise+(B.riseD||0)*ALPHA)*S,f=G.frame;
-  ctx.fillStyle=TOK.grid;
+  ctx.fillStyle=BL.grid;
   for(let r=-1;r<=ROWS;r++)for(let c=0;c<COLS;c++)if((r+c+400)%2===0)ctx.fillRect(c*S,r*S-ro,S,S);
   const danger=[];for(let c=0;c<COLS;c++)danger[c]=!!(B.g[0][c]||B.g[1][c]);
   if(danger.some(Boolean)){
@@ -1388,7 +1388,7 @@ document.addEventListener('keyup',e=>{if(!G)return;const mu=MODE_UI[G.variant];i
 if(matchMedia('(pointer:fine)').matches)$('#kbd').hidden=false;
 
 /* ---------- overlays ---------- */
-const OVS=['#ovLoad','#ovStart','#ovHow','#ovLook','#ovBoard','#ovOnline','#ovLobby','#ovVs','#ovPause','#ovEnd','#ovFriends'];
+const OVS=['#ovLoad','#ovStart','#ovHow','#ovLook','#ovProfile','#ovBoard','#ovOnline','#ovLobby','#ovVs','#ovPause','#ovEnd','#ovFriends'];
 let backTo='#ovStart';
 function show(id){OVS.forEach(s=>$(s).hidden=s!==id);sheetTint();if(id!=='#ovEnd')$('#outToast').hidden=true;if(SND)SND.ambience(id==='#ovLobby')}
 function hideAll(){OVS.forEach(s=>$(s).hidden=true);sheetTint();if(SND)SND.ambience(false);restoreOut()}
@@ -1482,6 +1482,7 @@ const baseHooks={
       $('#bMenu').textContent='Change mode';$('#bLobby').hidden=true;$('#gmPanel').hidden=true;
     }
     recordScore(res);
+    recordAchievements(res);
     if(G.online&&!res.coop)reportRanked();
     closeEmotes();$('#bEmote').hidden=true;
     $('#eTime').textContent=fmt(G.frame);$('#eChain').textContent=B.maxChain;$('#eScore').textContent=B.score;
@@ -1927,7 +1928,55 @@ function renderLevel(){
   $('#lvXp').textContent=`${b.into}/${b.need} XP`;
   $('#lvChip').title=nx?`Next at level ${nx.level}: ${nx.rewards.map(r=>r.text).join(', ')}`:'';
 }
-$('#lvChip').addEventListener('click',()=>{if(!PROG)return;const nx=PROG.nextReward(progNames());lockedMsg(nx?`Cook level ${nx.level} brings: ${nx.rewards.map(r=>r.text.replace(/^New /,'')).join(' · ')}`:'You have everything. Keep cooking!')});
+$('#lvChip').addEventListener('click',()=>{sfx('tap');openProfile()});
+/* ---------- cook profile: level, board backgrounds and achievements (js/cosmetics.js; looks only) ---------- */
+const COS=window.FFCosmetics||null;
+if(COS&&PROG)PROG.setExtraRewards(lv=>COS.BOARDS.filter(b=>b.lv===lv).map(b=>({kind:'board',key:b.key,text:`New board: ${b.name}`})));
+function boardLook(){
+  const b=COS&&COS.BOARDS.find(x=>x.key===prefs.board);
+  if(!b||!b.well||!COS.boardOpen(b,PROG?PROG.level():1))return {well:TOK.well,grid:TOK.grid};
+  // the light theme gets a pale version of the same cloth
+  const light=parseInt((TOK.well.replace('#','')+'000000').slice(0,2),16)>128;
+  return {well:light?mix(b.well,'#FFFFFF',.86):b.well,grid:b.grid};
+}
+function openProfile(){
+  if(!PROG)return;
+  const b=PROG.bar(),nx=PROG.nextReward(progNames());
+  $('#pfLevel').textContent=`Lv ${b.level} · ${PROG.title()}`;
+  $('#pfXp').textContent=`${b.into} / ${b.need} XP to level ${b.level+1}`;$('#pfFill').style.width=Math.round(b.pct*100)+'%';
+  $('#pfNext').textContent=nx?`Level ${nx.level} brings: ${nx.rewards.map(r=>r.text.replace(/^New /,'')).join(' · ')}`:'You have everything. Keep cooking!';
+  renderBoards();renderAch();openSub('#ovProfile');
+}
+function renderBoards(){
+  const box=$('#pfBoards');if(!box||!COS)return;box.innerHTML='';
+  COS.BOARDS.forEach(bd=>{
+    const open=COS.boardOpen(bd,PROG?PROG.level():1),on=(prefs.board||'classic')===bd.key;
+    const btn=document.createElement('button');btn.type='button';btn.className='bd'+(open?'':' locked');btn.setAttribute('aria-pressed',String(on));
+    btn.innerHTML=`<canvas width="120" height="80" aria-hidden="true"></canvas><b>${esc(bd.name)}</b>`+(open?'':`<span class="lockbadge">${esc(COS.lockText(bd))}</span>`);
+    btn.setAttribute('aria-label',bd.name+(open?'':` (locked: ${COS.lockText(bd)})`));
+    const c=btn.querySelector('canvas').getContext('2d'),well=bd.well||TOK.well;
+    c.fillStyle=well;c.fillRect(0,0,120,80);c.fillStyle=bd.grid||TOK.grid;
+    for(let r=0;r<4;r++)for(let k=0;k<6;k++)if((r+k)%2===0)c.fillRect(k*20,r*20,20,20);
+    [[1,2,0],[2,2,3],[3,3,1],[4,3,4],[0,3,2],[5,3,0]].forEach(([k,r,t])=>drawTileArt(c,t,k*20,r*20,20,PAL,prefs.art));
+    btn.addEventListener('click',()=>{if(!open){lockedMsg(bd.ach?`Earn “${COS.lockText(bd)}” to unlock ${bd.name}.`:`${bd.name} unlocks at cook level ${bd.lv}.`);sfx('uhoh');return}
+      prefs.board=bd.key;savePrefs();renderBoards();sfx('tap')});
+    box.appendChild(btn);
+  });
+}
+function renderAch(){
+  const ul=$('#pfAch');if(!ul||!COS)return;
+  ul.innerHTML=COS.ACH.map(a=>{const got=COS.earned(a.key),v=a.n?Math.min(a.n,COS.value(a)):0,rw=a.reward&&COS.BOARDS.find(x=>x.key===a.reward);
+    return `<li class="${got?'got':''}"><span class="medal" aria-hidden="true">${got?'★':'☆'}</span><div><b>${esc(a.name)}</b><span>${esc(a.desc)}${rw?` · unlocks ${esc(rw.name)}`:''}</span></div><em>${got?'Done':a.n?`${v}/${a.n}`:''}</em></li>`}).join('');
+  $('#pfAchN').textContent=`${COS.ACH.filter(a=>COS.earned(a.key)).length} of ${COS.ACH.length}`;
+}
+function recordAchievements(res){
+  const el=$('#eAch');el.hidden=true;if(!COS||!G||G.tutorial)return;
+  const B=G.player,fresh=COS.record({won:!!res.won,hard:!G.online&&!G.dailyKey&&G.d===2,online:!!G.online,mode:G.variant||'classic',classic:(G.variant||'classic')==='classic',
+    maxChain:B.maxChain,trash:B.trashCleared||0,streak:PROG&&G.dailyKey?PROG.dailyState().streak:0});
+  if(!fresh.length)return;
+  el.hidden=false;el.innerHTML=fresh.map(a=>{const rw=a.reward&&COS.BOARDS.find(x=>x.key===a.reward);return `<b>★ ${esc(a.name)}</b> ${esc(a.desc)}${rw?` · <b>${esc(rw.name)}</b> board unlocked`:''}`}).join('<br>');
+  sfx('great');
+}
 function refreshLocks(){const v=$('#variants');if(v){const pk=pickers.find(p=>p.box===v);buildVariants(v,prefs.variant,pk?pk.onPick:()=>{})}renderPicker();renderCuisines();renderLevel()}
 if(PROG){
   PROG.onChange(ev=>{if(ev&&ev.levelUp)refreshLocks();else renderLevel()});

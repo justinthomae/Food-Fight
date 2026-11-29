@@ -138,7 +138,7 @@ class Board{
       const t=g[r][c];if(!t||t.clr<=0)continue;
       t.clr--;
       if(t.clr===0){
-        if(t.conv){t.conv=false;t.t=Math.floor(this.rng()*NT);t.gid=0;t.chain=true;t.st='idle';this.burst(r,c,-1,5)}
+        if(t.conv){t.conv=false;t.t=Math.floor(this.rng()*NT);t.gid=0;t.chain=true;t.st='idle';this.burst(r,c,-1,5);this.trashCleared=(this.trashCleared||0)+1}
         else{
           g[r][c]=null;this.burst(r,c,t.t,7);
           for(let k=r-1;k>=0;k--){const u=g[k][c];if(!u||u.clr>0)break;u.chain=true}
