@@ -289,6 +289,20 @@ const check=(cond,msg)=>{console.log((cond?'PASS ':'FAIL ')+msg);if(!cond)proces
   const remoteOfHost=GG.byId(HG.player.id);
   check(remoteOfHost&&remoteOfHost.remote&&remoteOfHost.lastSnap>0,'guest receives host board snapshots');
   check(remoteOfHost.g.flat().filter(Boolean).length>0,'host board renders tiles on guest side');
+  // a third cook joins mid-match and watches it live
+  {const sp=page('https://foodfight.grudgematchgames.com/?room='+code);await sleep(2600);
+   sp.$('#lobbyName').value='Pat';sp.$('#lobbyName').dispatchEvent(new sp.w.Event('input'));sp.$('#lobbyPicker [data-av="slice"]')&&sp.$('#lobbyPicker [data-av="slice"]').click();await sleep(600);
+   check(!sp.$('#bWatchMatch').hidden,'watch: a cook who arrives mid-match is offered Watch');
+   sp.$('#bWatchMatch').click();await sleep(1500);
+   const SG=sp.w.__ff.game,HGm=host.w.__ff.game;
+   check(SG&&SG.spectator&&SG.mid===HGm.mid&&SG.boards.filter(b=>b.remote).length===HGm.boards.length,'watch: follows the same match, every board');
+   await sleep(800);const rb=SG.boards.find(b=>b.id===HGm.player.id);
+   check(rb&&rb.lastSnap>0&&rb.g.flat().filter(Boolean).length>0&&!sp.$('#specBar').hidden,'watch: the host\'s board shows live, full screen');
+   check(HGm.boards.length===2&&!HGm.boards.some(b=>b.name==='Pat'),'watch: the players don\'t get an extra board');
+   sp.$('#bSpecOff').click();await sleep(300);
+   check(!sp.$('#ovLobby').hidden&&sp.w.__ff.game.over,'watch: leaving goes back to the room');
+   sp.errors.slice(0,3).forEach(e=>console.log('  ',e));check(sp.errors.length===0,'watch: no script errors');
+   try{sp.$('#bLeave').click()}catch(e){}await sleep(300);try{sp.w.close()}catch(e){}}
   HG.player.earn({k:'pie',cells:5},3,5);
   check(host.w.document.querySelectorAll('.slot.full').length===1,'earned pie appears in host rack');
   host.w.document.querySelector('.slot.full').dispatchEvent(new host.w.Event('pointerdown'));

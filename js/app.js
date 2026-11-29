@@ -1,6 +1,6 @@
 // Food Fight UI: drawing, input, settings, practice mode and the online lobby.
 (function(){
-const VERSION='1.31.0';
+const VERSION='1.32.0';
 let spec=null; // board being spectated after you're knocked out
 // how far we are between two 60Hz game steps (0..1): drawing uses it so motion is smooth on 90/120/144Hz screens too
 let ALPHA=0,lastDraw=performance.now(),drawDt=16,SIDEW=0;
@@ -1439,6 +1439,7 @@ const baseHooks={
     updateAim();
   },
   end(res){
+    if(G.spectator){spectateDone(res);return}
     const B=G.player,won=res.won,n=G.boards.length,D=DIFFS[G.d].name;
     if(won)best.wins++;
     best.score=Math.max(best.score,B.score);best.chain=Math.max(best.chain,B.maxChain);saveBest();
@@ -2331,6 +2332,7 @@ let outHTML='';
 function setOut(force){
   if(!G)return;
   const B=G.player,k=B.killedBy,can=G.playerOut&&G.onlyBotsLeft();
+  if(G.spectator){const h=`<b>Watching live</b><small>${spec?`${esc(spec.name)}'s board. Tap another to switch.`:'Tap a board to watch it.'} You’re in the next match.</small>`;if(force||h!==outHTML){outHTML=h;$('#outText').innerHTML=h}return}
   const who=k?`${avImg(k.av)}<b>${esc(k.name)}</b> knocked you out!`:'Your stack hit the top!';
   const sub=G.ffMode&&!G.over?'Fast-forwarding to the final standings…'
     :`You placed ${placeName(B.place)}. ${can?'Only bots are left.':spec?`Watching ${esc(spec.name)}. Tap another board to switch.`:'Tap any board to watch it.'}`;
@@ -2342,7 +2344,7 @@ function watchBoard(b){
   spec=spec===b?null:b;
   sendWatch();updateSpec();sfx('tap');
 }
-function stopWatching(){if(spec){spec=null;sendWatch()}updateSpec()}
+function stopWatching(){if(G&&G.spectator&&!G.over){leaveSpectate();return}if(spec){spec=null;sendWatch()}updateSpec()}
 function sendWatch(){if(G&&G.online&&NET)NET.send({t:'watch',mid:G.mid,id:spec?spec.id:null,by:ME.id,name:ME.name})}
 function updateSpec(){
   const on=!!(spec&&G&&!G.over);
@@ -2371,6 +2373,7 @@ function refreshWatched(){
   if(show)$('#watchText').textContent=mine.length===1?`${mine[0]} is watching you`:`${mine.length} cooks are watching you`;
 }
 function backToLobby(){
+  if(G&&G.spectator&&!G.over){leaveSpectate();return}
   if(!inRoom){toMenu();return}
   cancelGrudge();NET.setState('lobby');$('#outToast').hidden=true;
   show('#ovLobby');renderLobby();
@@ -2388,8 +2391,34 @@ $('#botMinus').addEventListener('click',()=>{setBots(Math.min(botCount,botRoom()
 $('#botPlus').addEventListener('click',()=>{setBots(Math.min(botCount,botRoom())+1);sfx('tap')});
 $$('#botSkill button').forEach(b=>b.addEventListener('click',()=>{botSkill=+b.dataset.d;$$('#botSkill button').forEach(x=>x.setAttribute('aria-pressed',String(x===b)))}));
 function isHost(){return lobbyMembers.length&&lobbyMembers[0].id===ME.id}
+/* ---------- watching a friend's match: join their room while they play and follow it live, then play the next one ---------- */
+let lastStartMsg=null,specWanted=0;
+function canSpectate(){return inRoom&&lobbyMembers.some(m=>m.id!==ME.id&&m.state==='playing')&&!(G&&G.online&&!G.over)}
+function askSpectate(){if(!canSpectate())return;specWanted=Date.now();NET.send({t:'specreq',by:ME.id});lobbyMsg('Tuning in…');
+  setTimeout(()=>{if(specWanted&&!(G&&G.spectator)){specWanted=0;lobbyMsg('Couldn’t reach the match. It may be about to finish.')}},5000)}
+function startSpectate(m){
+  if(!m||!Array.isArray(m.roster)||m.roster.length<2||m.roster.length>MAX_PLAYERS||m.roster.some(r=>r.id===ME.id))return;
+  specWanted=0;wakeAudio();
+  const variant=VARIANT_INFO[m.variant]?m.variant:'classic';
+  // you're an extra, already-out seat at the end that nobody else knows about: you only see, you never send a board
+  const roster=m.roster.map(r=>({id:String(r.id),name:rosterName(r),av:String(r.av||''),bot:!!r.bot,owner:r.owner?String(r.owner):undefined})).concat([{id:ME.id,name:ME.name,av:prefs.av}]);
+  G=new Game('online',Math.max(0,Math.min(2,m.diff|0)),Object.assign({},baseHooks,{send:x=>{if(x.t==='watch'){x.mid=m.mid;NET.send(x)}}}),false,
+    {roster,myId:ME.id,seed:m.seed>>>0,variant,hostId:m.host?String(m.host):null,boss:m.boss&&FIGHTERS.includes(m.boss.av)?{av:m.boss.av}:null});
+  Object.assign(G.player,{dead:true,diedAt:-9,place:99,spectator:true});
+  G.spectator=true;G.mid=m.mid;G.paused=false;G.waiting=false;G.playerOut=true;
+  rackIds='~';trayKey='~';plating=null;hideAll();buildOpps();renderRack();resize();
+  spec=G.boards.find(b=>b!==G.player&&!b.isBot)||G.boards.find(b=>b!==G.player)||null;sendWatch();updateSpec();setOut(true);
+  $('#bEmote').hidden=true;$('#bOutLeave').textContent='Lobby';$('#outToast').hidden=false;
+}
+function spectateDone(res){
+  const w=res&&res.winner;G.over=true;spec=null;$('#specBar').hidden=true;$('#outToast').hidden=true;
+  show('#ovLobby');renderLobby();lobbyMsg(w?`${w.name} won that one. You’re in the next match.`:'That match is over. You’re in the next one.');
+}
+function leaveSpectate(){if(G){G.over=true;spec=null;sendWatch()}$('#specBar').hidden=true;$('#outToast').hidden=true;show('#ovLobby');renderLobby()}
+$('#bWatchMatch').addEventListener('click',()=>{sfx('tap');askSpectate()});
 function renderLobby(){
   if(!inRoom)return;
+  {const wb=$('#bWatchMatch');if(wb)wb.hidden=!canSpectate()}
   const me=lobbyMembers.findIndex(m=>m.id===ME.id),host=lobbyMembers[0];
   const playing=lobbyMembers.filter(m=>m.state==='playing');
   const seated=lobbyMembers.slice(0,MAX_PLAYERS);
@@ -2456,7 +2485,8 @@ function onStart(m){
       clearInterval(vsTimer);G.over=true;G=null;cancelGrudge();NET.setState('lobby');show('#ovLobby');renderLobby();
       lobbyMsg('A match just started. You will be in the next one.');return}
   }
-  if(!m.roster.some(r=>r.id===ME.id)){if(!$('#ovLobby').hidden)lobbyMsg('A match just started. You will be in the next one.');return}
+  if(!m.roster.some(r=>r.id===ME.id)){lastStartMsg=m;if(!$('#ovLobby').hidden){lobbyMsg('A match just started. You will be in the next one.');renderLobby()}return}
+  lastStartMsg=m;
   wakeAudio();cancelGrudge();NET.setState('playing');spec=null;watchers={};
   const variant=VARIANT_INFO[m.variant]?m.variant:'classic';
   if(myUid())fetchRating();
@@ -2552,6 +2582,9 @@ if(NET){
     message(m){
       if(m.t==='start'){onStart(m);return}
       if(m.t==='follow'){followHost(m.go,m.state,m.host);return}
+      // watching a match you're not in: the match's host sends you its start, then your phone follows the snapshots
+      if(m.t==='specreq'){if(G&&G.online&&!G.over&&!G.spectator&&G.isHost()&&lastStartMsg&&lastStartMsg.mid===G.mid)NET.send({t:'specstart',to:String(m.by||''),start:lastStartMsg});return}
+      if(m.t==='specstart'){if(m.to===ME.id&&specWanted&&!(G&&G.online&&!G.over))startSpectate(m.start);return}
       if(m.t==='gmsoon'){if(gmMid&&m.gm===gmMid){gmDeadline=m.ms>0?Date.now()+m.ms:0;renderGm()}return}
       if(!G||!G.online||m.mid!==G.mid)return;
       if(m.t==='snaps')G.netSnaps(m.list);
@@ -2754,7 +2787,7 @@ function frameBody(now){
   if(++hf%3===0&&G){updateOpps();renderTray();hud();updateAim();if(G.variant==='order')renderRail();if(G.boss)renderBoss()}
   if(hf%15===0&&G&&!$('#outToast').hidden){
     const can=G.playerOut&&G.onlyBotsLeft();
-    $('#bFF').hidden=!can||!!G.ffMode;
+    $('#bFF').hidden=!can||!!G.ffMode||!!G.spectator;
     setOut();
   }
   if(hf%15===0&&G){
