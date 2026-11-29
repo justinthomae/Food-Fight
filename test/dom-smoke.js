@@ -212,6 +212,7 @@ const check=(cond,msg)=>{console.log((cond?'PASS ':'FAIL ')+msg);if(!cond)proces
   check(/#2 today · #2 all time/.test(solo.$('#eRank').textContent),'end screen shows today and all-time rank');
   check(JSON.parse(solo.w.localStorage.getItem('ff-scores'))['brawl-1'][0].score===4321,'score kept on device too');
   check(!solo.$('#eXp').hidden&&/\+40 XP/.test(solo.$('#eXpGain').textContent),'end screen shows the XP the server granted');
+  check(!solo.$('#bShare').hidden,'end screen offers Share');
   check(!solo.$('#eLevelUp').hidden&&/Cook level 2/.test(solo.$('#eLevelUp').textContent),'crossing 100 XP shows a level-up');
   solo.$('#bBoardEnd').click();await sleep(50);
   check(vis(solo,'#ovBoard'),'leaderboard opens from end screen');

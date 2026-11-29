@@ -1,6 +1,6 @@
 // Food Fight UI: drawing, input, settings, practice mode and the online lobby.
 (function(){
-const VERSION='1.29.0';
+const VERSION='1.30.0';
 let spec=null; // board being spectated after you're knocked out
 // how far we are between two 60Hz game steps (0..1): drawing uses it so motion is smooth on 90/120/144Hz screens too
 let ALPHA=0,lastDraw=performance.now(),drawDt=16,SIDEW=0;
@@ -1483,6 +1483,10 @@ const baseHooks={
     }
     recordScore(res);
     recordAchievements(res);
+    lastShare={won:!!res.won,coop:!!res.coop,title:$('#eTitle').textContent,score:G.player.score,chain:G.player.maxChain,kos:((G.koLog&&G.koLog[G.player.id])||[]).length,
+      mode:(VARIANT_INFO[G.variant]||VARIANT_INFO.classic).name,daily:G.dailyKey||'',online:!!G.online,cooks:G.boards.length,av:G.player.av,pose:pose(G.player.av,res.won?'win':'ko')||body(G.player.av),
+      diff:G.online||G.dailyKey?'':DIFFS[G.d].name};
+    $('#bShare').hidden=false;
     if(G.online&&!res.coop)reportRanked();
     closeEmotes();$('#bEmote').hidden=true;
     $('#eTime').textContent=fmt(G.frame);$('#eChain').textContent=B.maxChain;$('#eScore').textContent=B.score;
@@ -1969,6 +1973,42 @@ function renderAch(){
     return `<li class="${got?'got':''}"><span class="medal" aria-hidden="true">${got?'★':'☆'}</span><div><b>${esc(a.name)}</b><span>${esc(a.desc)}${rw?` · unlocks ${esc(rw.name)}`:''}</span></div><em>${got?'Done':a.n?`${v}/${a.n}`:''}</em></li>`}).join('');
   $('#pfAchN').textContent=`${COS.ACH.filter(a=>COS.earned(a.key)).length} of ${COS.ACH.length}`;
 }
+/* ---------- share card: a picture of the result, for the share sheet (or a download where sharing files isn't offered) ---------- */
+let lastShare=null;
+const loadImg=src=>new Promise(res=>{const i=new Image();i.onload=()=>res(i);i.onerror=()=>res(null);i.src=src});
+async function shareCanvas(s){
+  const W=1080,H=1350,cv=document.createElement('canvas');cv.width=W;cv.height=H;const c=cv.getContext('2d');
+  try{await document.fonts.load('80px "Lilita One"');await document.fonts.load('700 40px Figtree')}catch(e){}
+  const D="'Lilita One','Arial Rounded MT Bold',sans-serif",F="Figtree,system-ui,sans-serif";
+  const g=c.createLinearGradient(0,0,0,H);g.addColorStop(0,'#1C2038');g.addColorStop(1,'#0B0D1B');c.fillStyle=g;c.fillRect(0,0,W,H);
+  // a strip of food along the top and bottom in the player's look
+  for(let i=0;i<9;i++){drawTileArt(c,i%5,i*120,0,120,PAL,prefs.art);drawTileArt(c,(i+2)%5,i*120,H-120,120,PAL,prefs.art)}
+  c.fillStyle='rgba(11,13,27,.35)';c.fillRect(0,0,W,120);c.fillRect(0,H-120,W,120);
+  const [logo,hero]=await Promise.all([loadImg('assets/logo.webp'),loadImg(s.pose)]);
+  if(logo){const w=520,h=w*logo.height/logo.width;c.drawImage(logo,(W-w)/2,150,w,h)}
+  if(hero){const h=430,w=h*hero.width/hero.height;c.drawImage(hero,(W-w)/2,500,w,h)}
+  c.textAlign='center';c.fillStyle='#F7C548';c.font=`96px ${D}`;
+  const head=s.daily?'Daily challenge':s.title;c.fillText(head,W/2,1010);
+  c.fillStyle='#EEF0FA';c.font=`700 40px ${F}`;
+  const sub=s.daily?`${s.daily.slice(6,8)}/${s.daily.slice(4,6)} · ${s.mode} · ${s.title}`:`${s.mode}${s.online?' · online':s.diff?' · '+s.diff:''} · ${s.cooks} cooks`;
+  c.fillText(sub,W/2,1068);
+  const stats=[[s.score.toLocaleString(),'score'],[String(s.chain),'best chain'],[String(s.kos),s.kos===1?'KO':'KOs']];
+  stats.forEach(([v,l],i)=>{const x=W/2+(i-1)*300;c.fillStyle='#F7C548';c.font=`76px ${D}`;c.fillText(v,x,1170);c.fillStyle='#949BBD';c.font=`700 30px ${F}`;c.fillText(l,x,1210)});
+  return cv;
+}
+async function shareResult(){
+  const s=lastShare;if(!s)return;sfx('tap');
+  const btn=$('#bShare');btn.disabled=true;
+  try{
+    const cv=await shareCanvas(s),blob=await new Promise(r=>cv.toBlob(r,'image/png'));
+    const text=s.daily?`My Food Fight daily: ${s.score.toLocaleString()} in ${s.mode}. Beat it!`:`${s.title} in Food Fight ${s.mode}: ${s.score.toLocaleString()} points. Come fight me!`;
+    const url='https://foodfight.grudgematchgames.com/',file=new File([blob],'food-fight.png',{type:'image/png'});
+    if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],text,url}).catch(()=>{})}
+    else{const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='food-fight.png';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000)}
+  }catch(e){}
+  btn.disabled=false;
+}
+$('#bShare').addEventListener('click',shareResult);
 function recordAchievements(res){
   const el=$('#eAch');el.hidden=true;if(!COS||!G||G.tutorial)return;
   const B=G.player,fresh=COS.record({won:!!res.won,hard:!G.online&&!G.dailyKey&&G.d===2,online:!!G.online,mode:G.variant||'classic',classic:(G.variant||'classic')==='classic',
