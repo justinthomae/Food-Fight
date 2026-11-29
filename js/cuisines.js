@@ -3,7 +3,7 @@
 // for colour-blind players, whatever the palette. Index order matches the palette plates: 0..4.
 // draw(c,t,x,y,s,ol): c = canvas ctx, t = food 0..4, (x,y,s) = tile box, ol() = outline the current path.
 (function(){
-const TAU=Math.PI*2;
+const TAU=Math.PI*2,OUTC='#2A1A12';
 function kit(c,x,y,s,ol){
   const X=v=>x+v*s,Y=v=>y+v*s,L=v=>v*s;
   return {X,Y,L,
@@ -197,8 +197,53 @@ const CUISINES={
         k.poly([[.22,.3],[.5,.42],[.78,.3]]);k.fill('#E6E6DA');
         k.poly([[.42,.56],[.58,.56],[.62,.62],[.38,.62]]);k.fill('#D7263D',false);k.rect(.44,.62,.12,.12,0);k.fill('#D7263D',false);
         k.poly([[.22,.3],[.78,.3],[.7,.86],[.3,.86]]);ol();
+      }}},
+  // ---------------- Holiday Bakery (seasonal: December to early January, see HOLIDAY below) ----------------
+  holiday:{name:'Holiday Bakery',note:'Gingerbread, candy cane, cocoa, star cookie, peppermint',foods:['Gingerbread cook','Candy cane','Hot cocoa','Star cookie','Peppermint'],
+    draw(c,t,x,y,s,ol){const k=kit(c,x,y,s,ol);
+      if(t===0){ // gingerbread cook: head, arms, legs, icing
+        k.circ(.5,.27,.15);k.fill('#B8743A');
+        k.poly([[.36,.4],[.64,.4],[.84,.46],[.84,.56],[.66,.56],[.68,.66],[.76,.88],[.6,.88],[.5,.72],[.4,.88],[.24,.88],[.32,.66],[.34,.56],[.16,.56],[.16,.46]]);k.fill('#B8743A');
+        k.circ(.5,.27,.15);k.fill('#B8743A');
+        k.dots([[.45,.24],[.55,.24]],'#3A2412',.022);
+        k.line([[.44,.31],[.5,.34],[.56,.31]],'#FFFFFF',.025);
+        k.line([[.2,.49],[.24,.53],[.2,.53]],'#FFFFFF',.022);k.line([[.8,.49],[.76,.53],[.8,.53]],'#FFFFFF',.022);
+        k.dots([[.5,.48],[.5,.58]],'#E23B3B',.03);
+        k.shine(.42,.2,.04,.025,-.4);
+      }else if(t===1){ // candy cane: thick hook with red stripes
+        const P=[[.62,.88],[.62,.3],[.6,.2],[.52,.14],[.42,.14],[.34,.2],[.32,.3],[.32,.36]];
+        k.line(P,OUTC,.2);k.line(P,'#FFFFFF',.14);
+        c.save();c.beginPath();P.forEach(([a,b],i)=>i?c.lineTo(k.X(a),k.Y(b)):c.moveTo(k.X(a),k.Y(b)));c.lineWidth=k.L(.14);c.lineCap='round';c.lineJoin='round';c.setLineDash([k.L(.07),k.L(.07)]);c.strokeStyle='#E23B3B';c.stroke();c.restore();
+        k.line([[.6,.86],[.6,.32]],'rgba(255,255,255,.55)',.03);
+      }else if(t===2){ // hot cocoa: mug, handle, foam, marshmallows, steam
+        k.line([[.7,.5],[.82,.52],[.82,.7],[.7,.72]],OUTC,.1);k.line([[.7,.5],[.82,.52],[.82,.7],[.7,.72]],'#D9483B',.06);
+        k.rect(.2,.38,.52,.5,.08);k.fill('#D9483B');
+        k.ell(.46,.38,.26,.08);k.fill('#8A5A36');
+        k.rect(.34,.3,.1,.1,.03);k.fill('#FFFFFF');k.rect(.48,.32,.1,.1,.03);k.fill('#FFFFFF');
+        k.line([[.24,.62],[.68,.62]],'#FFFFFF',.05);
+        k.line([[.38,.24],[.34,.17],[.38,.1]],'rgba(255,255,255,.85)',.03);k.line([[.54,.24],[.5,.17],[.54,.1]],'rgba(255,255,255,.85)',.03);
+        k.shine(.28,.52,.03,.08);
+      }else if(t===3){ // star cookie with icing edge and sprinkles
+        const P=[];for(let i=0;i<10;i++){const a=-Math.PI/2+i*Math.PI/5,r=i%2?.17:.38;P.push([.5+Math.cos(a)*r,.53+Math.sin(a)*r])}
+        k.poly(P);k.fill('#E9C27A');
+        const Q=P.map(([a,b])=>[.5+(a-.5)*.72,.53+(b-.53)*.72]);k.poly(Q);k.fill('#FFF3C4',false);
+        k.dots([[.44,.48],[.56,.5],[.5,.62],[.42,.6],[.58,.6]],'#2FA37A',.022);k.dots([[.5,.4],[.38,.54],[.62,.42]],'#E23B3B',.022);
+      }else{ // peppermint: round candy with red swirl and twisted wrapper ends
+        k.poly([[.16,.38],[.06,.3],[.06,.7],[.16,.62]]);k.fill('#F4F4F4');k.poly([[.84,.38],[.94,.3],[.94,.7],[.84,.62]]);k.fill('#F4F4F4');
+        k.circ(.5,.5,.3);k.fill('#FFFFFF');
+        for(let i=0;i<6;i++){const a=i*Math.PI/3;c.beginPath();c.moveTo(k.X(.5),k.Y(.5));c.arc(k.X(.5),k.Y(.5),k.L(.28),a,a+Math.PI/6);c.closePath();c.fillStyle='#E23B3B';c.fill()}
+        k.circ(.5,.5,.3);ol();k.circ(.5,.5,.06);k.fill('#FFFFFF',false);
+        k.shine(.4,.38,.07,.04,-.5);
       }}}
 };
-const CUISINE_ORDER=['market','american','mexican','italian','japanese','indian','asian'];
-window.FFCuisines={CUISINES,CUISINE_ORDER};
+const CUISINE_ORDER=['market','american','mexican','italian','japanese','indian','asian','holiday'];
+// seasonal kitchens: open to everyone, whatever their level, only between these dates (local time, month 0-11)
+const SEASONAL={holiday:{from:[11,1],to:[0,6],label:'Holiday · until Jan 6'}};
+function seasonOpen(key,d){
+  const w=SEASONAL[key];if(!w)return true;d=d||new Date();
+  try{const q=new URLSearchParams(location.search).get('season');if(q===key)return true}catch(e){}
+  const m=d.getMonth(),day=d.getDate(),after=(a)=>m>a[0]||(m===a[0]&&day>=a[1]),before=(b)=>m<b[0]||(m===b[0]&&day<=b[1]);
+  return w.from[0]>w.to[0]?(after(w.from)||before(w.to)):(after(w.from)&&before(w.to));
+}
+window.FFCuisines={CUISINES,CUISINE_ORDER,SEASONAL,seasonOpen};
 })();

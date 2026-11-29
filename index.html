@@ -674,7 +674,14 @@ input[aria-invalid="true"]{outline:2px solid var(--gold)}
 .seats .av{width:26px;height:26px}
 .toast{position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:35;background:var(--panel);border-radius:16px;padding:12px 14px;display:flex;align-items:center;gap:12px;box-shadow:0 10px 30px rgba(0,0,0,.35);width:min(400px,calc(100% - 32px))}
 .toast p{margin:0;flex:1;font-size:13px;line-height:1.35}
-.toast.tut{flex-wrap:wrap}.toast.tut .tutstep{display:block;font-size:11px;font-weight:700;color:var(--muted);margin-bottom:2px}
+.toast.tut{flex-wrap:wrap}
+.toast.seasonnote{border:2px solid var(--gold);z-index:45;width:min(420px,calc(100% - 32px))}.toast.seasonnote b{color:var(--accent-text)}.toast.seasonnote .gmi-x{background:none;border:0;color:var(--muted);font-size:22px;min-width:40px;min-height:40px}
+.cz .seatag{display:block;font-style:normal;font-size:10px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--accent-text);margin-top:2px}
+.snow{position:absolute;inset:0;pointer-events:none;z-index:2;overflow:hidden;opacity:.4;
+  background-image:radial-gradient(3px 3px at 20px 30px,#fff 50%,transparent 51%),radial-gradient(4px 4px at 120px 80px,#fff 50%,transparent 51%),radial-gradient(3px 3px at 220px 140px,#fff 50%,transparent 51%),radial-gradient(4px 4px at 320px 40px,#fff 50%,transparent 51%),radial-gradient(3px 3px at 60px 190px,#fff 50%,transparent 51%),radial-gradient(4px 4px at 280px 220px,#fff 50%,transparent 51%);
+  background-size:360px 240px;animation:snow 14s linear infinite}
+@keyframes snow{to{background-position:40px 240px,-30px 240px,20px 240px,-40px 240px,30px 240px,-20px 240px}}
+#ovStart .card{position:relative;z-index:1}.toast.tut .tutstep{display:block;font-size:11px;font-weight:700;color:var(--muted);margin-bottom:2px}
 .tutbtns{display:flex;gap:8px;margin-left:auto}.tutbtns .btn{min-height:44px}
 .tutglow{position:fixed;z-index:35;pointer-events:none;border:3px solid var(--gold);border-radius:10px;box-shadow:0 0 0 3px rgba(247,197,72,.35),0 0 18px rgba(247,197,72,.7)}
 .tuthand{position:fixed;z-index:37;width:44px;height:44px;margin:-6px 0 0 -14px;pointer-events:none;filter:drop-shadow(0 2px 3px rgba(0,0,0,.5))}
@@ -780,6 +787,7 @@ html.calm .fly{transition:none}html.calm .movepad.reversed{animation:none}html.c
 
 <!-- start -->
 <div class="overlay sheet" id="ovStart" hidden>
+  <div class="snow" id="snow" hidden aria-hidden="true"></div>
   <div class="card">
     <h1 class="sr">Food Fight</h1>
     <img class="logo" src="assets/logo.webp" alt="" width="900" height="593">
@@ -1018,6 +1026,7 @@ html.calm .fly{transition:none}html.calm .movepad.reversed{animation:none}html.c
 <!-- knocked out while others play -->
 <div class="toast invitetoast" id="inviteToast" hidden><p></p><button class="btn primary" id="inviteJoin" type="button">Join</button><button class="btn" id="inviteNo" type="button">Not now</button></div>
 <div class="emotemenu" id="emoteMenu" hidden role="menu" aria-label="Emotes"><div class="emolist" id="emoteList"></div><button class="emomute" id="emoteMute" type="button" aria-pressed="false">Hide emotes from others</button></div>
+<div class="toast seasonnote" id="seasonNote" hidden role="status"><p><b>Holiday Bakery is open!</b> Gingerbread, candy canes and cocoa until Jan 6, and the daily challenge is in it too.</p><button class="btn primary" id="bSeasonTry" type="button">Try it</button><button class="gmi-x" id="bSeasonX" type="button" aria-label="Dismiss">×</button></div>
 <div class="toast coach tut" id="tut" hidden role="dialog" aria-live="polite" aria-labelledby="tutHead"><p><span class="tutstep" id="tutStep"></span><b id="tutHead"></b><span id="tutText"></span></p><div class="tutbtns"><button class="btn primary" id="bTutGo" type="button" hidden></button><button class="btn" id="bTutSkip" type="button">Skip</button></div></div>
 <div class="cooksheet" id="cookSheet" hidden role="dialog" aria-modal="true" aria-labelledby="csName"><div class="csbox">
   <div class="cshead"><span id="csAv"></span><b id="csName"></b><button class="gmi-x cx" id="csClose" type="button" aria-label="Close">×</button></div>

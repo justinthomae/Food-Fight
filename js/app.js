@@ -1,6 +1,6 @@
 // Food Fight UI: drawing, input, settings, practice mode and the online lobby.
 (function(){
-const VERSION='1.27.0';
+const VERSION='1.28.0';
 let spec=null; // board being spectated after you're knocked out
 // how far we are between two 60Hz game steps (0..1): drawing uses it so motion is smooth on 90/120/144Hz screens too
 let ALPHA=0,lastDraw=performance.now(),drawDt=16,SIDEW=0;
@@ -23,7 +23,9 @@ const PALETTES={
 const FOOD_NAMES=['Tomato','Cheese','Donut','Avocado','Grapes'],SHAPE_NAMES=['Circle','Triangle','Diamond','Drop','Star'];
 const CZ=window.FFCuisines||{CUISINES:{},CUISINE_ORDER:['market']};
 let czOverride=null;   // lets the cuisine picker draw a preview of a kitchen you haven't picked yet
-const cuisine=()=>czOverride||(CZ.CUISINES[prefs.cuisine]?prefs.cuisine:'market');
+// seasonal kitchens only while they're open; during the holiday season the daily challenge is in the Holiday Bakery
+const czOpen=k=>!CZ.seasonOpen||CZ.seasonOpen(k);
+const cuisine=()=>czOverride||(G&&G.dailyKey&&CZ.SEASONAL&&czOpen('holiday')?'holiday':null)||(CZ.CUISINES[prefs.cuisine]&&czOpen(prefs.cuisine)?prefs.cuisine:'market');
 const names=()=>prefs.art==='shapes'?SHAPE_NAMES:cuisine()==='market'?FOOD_NAMES:CZ.CUISINES[cuisine()].foods;
 let prefs={follow:true,palette:'classic',theme:'night',muted:false,name:'',art:'food',av:'bun',variant:'classic',cuisine:'market',stackCtl:'buttons',motion:'auto',buzz:true};
 const VARIANT_INFO={
@@ -458,12 +460,14 @@ function renderCuisines(){
     CZ.CUISINE_ORDER.forEach(key=>{
       const info=key==='market'?{name:'Farmers Market',note:'Tomato, cheese, donut, avocado, grapes'}:CZ.CUISINES[key];if(!info)return;
       const b=document.createElement('button');b.className='pal cz';b.type='button';b.dataset.c=key;
-      b.innerHTML=`<canvas width="250" height="50" aria-hidden="true"></canvas><b>${info.name}</b><span>${info.note}</span>`;
+      const sea=CZ.SEASONAL&&CZ.SEASONAL[key];
+      b.innerHTML=`<canvas width="250" height="50" aria-hidden="true"></canvas><b>${info.name}</b><span>${info.note}</span>`+(sea?`<em class="seatag">${sea.label}</em>`:'');
       box.appendChild(b);
       b.addEventListener('click',()=>{if(PROG&&!PROG.unlocked('kitchen',key)){lockedMsg(`${info.name} opens at cook level ${PROG.lockLevel('kitchen',key)}.`);return}prefs.cuisine=key;if(prefs.art!=='food')prefs.art='food';savePrefs();applyLook();sfx('tap')});
     });
   }
   {const n=$('#czNote');if(n)n.textContent=PROG&&!PROG.veteran?'More kitchens open as you level up':'All free during early access'}
+  $$('#cuisines .cz').forEach(b=>{b.hidden=!czOpen(b.dataset.c)});
   $$('#cuisines .cz').forEach(b=>{const lv=PROG?PROG.lockLevel('kitchen',b.dataset.c):0,lk=!!lv&&PROG.level()<lv;b.classList.toggle('locked',lk);
     let bd=b.querySelector('.lockbadge');if(lk&&!bd){bd=document.createElement('span');bd.className='lockbadge';b.appendChild(bd)}if(bd){bd.hidden=!lk;bd.textContent=`Lv ${lv}`}});
   // previews follow the current colour set
@@ -1898,7 +1902,20 @@ document.addEventListener('visibilitychange',()=>{
   if(document.hidden&&G&&!G.over&&!G.online&&!G.paused&&!anyOverlay()&&!G.playerOut)openPause();   // nothing to pause for once you're out: the bots keep cooking
   if(!document.hidden&&!anyOverlay())restoreOut();
 });
-function toMenu(){showBest();demo();show('#ovStart');renderLevel();renderDaily()}
+function toMenu(){showBest();demo();show('#ovStart');renderLevel();renderDaily();renderSeason()}
+/* ---------- seasonal event: snow on the menu and a one-time note about the seasonal kitchen ---------- */
+function renderSeason(){
+  const on=!!(CZ.SEASONAL&&czOpen('holiday'));
+  $('#snow').hidden=!on||calmMotion();
+  const key='ff-season-holiday-'+new Date().getFullYear()+(new Date().getMonth()===0?'-1':'');
+  let seen=true;try{seen=!!localStorage.getItem(key)}catch(e){}
+  if(!on||seen||!$('#seasonNote').hidden)return;
+  try{localStorage.setItem(key,'1')}catch(e){}
+  const n=$('#seasonNote');n.hidden=false;$('#bSeasonTry').hidden=prefs.cuisine==='holiday';
+  clearTimeout(renderSeason.t);renderSeason.t=setTimeout(()=>{n.hidden=true},12000);
+}
+$('#bSeasonTry').addEventListener('click',()=>{prefs.cuisine='holiday';prefs.art='food';savePrefs();applyLook();sfx('tap');$('#seasonNote').hidden=true});
+$('#bSeasonX').addEventListener('click',()=>{$('#seasonNote').hidden=true});
 /* ---------- cook level (XP comes from the server with each saved score) and the daily challenge ---------- */
 const progNames=()=>({mode:Object.fromEntries(VARIANT_KEYS.map(v=>[v,VARIANT_INFO[v].name])),fighter:Object.fromEntries(FIGHTERS.map(f=>[f,FIGHTER_INFO[f].name])),
   kitchen:Object.fromEntries(CZ.CUISINE_ORDER.map(k=>[k,k==='market'?'Farmers Market':(CZ.CUISINES[k]||{}).name||k]))});
@@ -1923,7 +1940,8 @@ function renderDaily(){
   if(!PROG){btn.hidden=true;return}
   const dc=PROG.daily(),ds=PROG.dailyState(),name=VARIANT_INFO[dc.variant]?VARIANT_INFO[dc.variant].name:'Food Fight';
   const left=PROG.msToNextDay(),h=Math.floor(left/36e5),m=Math.floor(left%36e5/6e4);
-  $('#dailySub').textContent=ds.played?`${name} · your best ${ds.best} · new one in ${h}h ${m}m`:`${name} · 4 cooks · same match for everyone today`;
+  const hol=CZ.SEASONAL&&czOpen('holiday')?'Holiday Bakery · ':'';
+  $('#dailySub').textContent=ds.played?`${hol}${name} · your best ${ds.best} · new one in ${h}h ${m}m`:`${hol}${name} · 4 cooks · same match for everyone today`;
   const sk=$('#dailyStreak');sk.hidden=ds.streak<2;sk.textContent=`${ds.streak}-day streak`;
   btn.classList.toggle('done',ds.played);btn.querySelector('.dgo').textContent=ds.played?'Again':'Play';
 }
@@ -1937,6 +1955,7 @@ function startDaily(){
 }
 $('#bDaily').addEventListener('click',()=>{sfx('tap');startDaily()});
 setInterval(()=>{if(!$('#ovStart').hidden)renderDaily()},30000);
+try{renderDaily();renderSeason()}catch(e){}
 // after a game: what you earned, and anything a new level opened up
 /* ---------- weekly Grudge Rating: online matches between signed-in cooks ----------
    Every signed-in cook reports the finishing order of the signed-in humans; the server applies it once two
