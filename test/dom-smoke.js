@@ -700,6 +700,13 @@ const check=(cond,msg)=>{console.log((cond?'PASS ':'FAIL ')+msg);if(!cond)proces
    B.$('#bLobbyFriends').click();await sleep(300);B.w.FFSocial.open();await sleep(300);B.w.confirm=()=>true;B.$('#friendsBody [data-unf]').click();await sleep(500);
    check(!DB.friends.some(r=>[r.user_id,r.friend_user_id].includes(bobId)),'friends: removing a friend deletes the row');
    B.$('#fOut').click();await sleep(500);check(!!B.$('#fAuth'),'friends: signing out shows the sign-in screen again');
+   // Friday Night Food Fight: during the night, a signed-in cook joins a shared tournament room
+   {const real=D.w.FFTourney.at;D.w.FFTourney.at=()=>Object.assign(real(Date.parse('2026-12-05T02:30:00Z')),{});
+    D.$('#bOnline').click();await sleep(200);
+    check(!D.$('#tourney').hidden&&/Live now/.test(D.$('#tyWhen').textContent)&&!D.$('#bTyJoin').disabled,'tournament: shown live on the Play screen');
+    D.$('#bTyJoin').click();await sleep(2600);
+    check(/^848\d\d$/.test(D.$('#roomCode').textContent)&&!D.$('#lobbyTour').hidden&&/waiting for another cook/.test(D.$('#lobbyTour').textContent),'tournament: joins a tournament room and waits for another cook ('+D.$('#roomCode').textContent+')');
+    D.$('#bLeave')&&D.$('#bLeave').click();await sleep(400);D.w.FFTourney.at=real;}
    // in-app account deletion: Dan deletes his Food Fight data and is signed out
    D.w.FFSocial.open();await sleep(300);D.w.confirm=()=>true;D.w.localStorage.setItem('ff-daily','{"last":"x","streak":3,"best":{}}');
    check(!!D.$('#fDel'),'delete: a Delete my Food Fight data button when signed in');

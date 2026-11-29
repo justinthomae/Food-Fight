@@ -676,6 +676,12 @@ input[aria-invalid="true"]{outline:2px solid var(--gold)}
 .toast p{margin:0;flex:1;font-size:13px;line-height:1.35}
 .toast.tut{flex-wrap:wrap}
 #ovProfile .xpline{display:flex;align-items:center;gap:10px}#ovProfile .xpline .xpbar{flex:1;height:10px}#ovProfile .xpline small{flex:none;font-size:12px;color:var(--muted)}
+.tourney{background:linear-gradient(135deg,rgba(247,197,72,.16),rgba(247,197,72,.04));border:2px solid var(--gold);border-radius:16px;padding:12px;margin:4px 0 12px}
+.tyhead{display:flex;gap:10px;align-items:center}.tyicon{font-size:28px}.tyhead b{display:block;font-size:16px}.tyhead span{display:block;font-size:12px;color:var(--muted)}
+.tychamp{margin:8px 0 0;font-size:13px}.tychamp b{color:var(--accent-text)}
+.tybtns{display:grid;grid-template-columns:2fr 1fr;gap:8px;margin-top:10px}.tybtns .btn{min-height:44px}
+.tylive{position:relative}.tylive::after{content:'LIVE';position:absolute;top:-6px;right:-4px;background:#E23B3B;color:#fff;font:800 9px/1 var(--body,system-ui);letter-spacing:.08em;padding:4px 6px;border-radius:999px}
+.lobbytour{margin:6px 0;padding:8px 10px;border-radius:12px;background:rgba(247,197,72,.12);font-size:13px;font-weight:700}
 .pfnext{margin:6px 0 12px;font-size:13px;color:var(--muted)}
 .bds{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:8px;margin-bottom:12px}
 .bd{position:relative;display:flex;flex-direction:column;align-items:stretch;gap:4px;padding:6px;border-radius:12px;border:2px solid transparent;background:var(--well);color:var(--ink);font:700 12px var(--body,system-ui);cursor:pointer;min-height:44px}
@@ -957,7 +963,7 @@ html.calm .fly{transition:none}html.calm .movepad.reversed{animation:none}html.c
 <div class="overlay sheet" id="ovBoard" hidden>
   <div class="card">
     <div class="cardhead"><h2>Leaderboards</h2><button class="x" data-close aria-label="Close"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
-    <div class="seg three" id="lbKind"><button data-v="modes">Modes</button><button data-v="daily">Daily</button><button data-v="ranked">Ranked</button></div>
+    <div class="seg" id="lbKind" style="grid-template-columns:repeat(4,1fr)"><button data-v="modes">Modes</button><button data-v="daily">Daily</button><button data-v="ranked">Ranked</button><button data-v="tourney">Friday</button></div>
     <div class="seg" id="lbVar" style="grid-template-columns:repeat(4,1fr)"><button data-v="classic">Classic</button><button data-v="order">Order</button><button data-v="stack">Stack</button><button data-v="shot">Shot</button><button data-v="boss">Boss</button><button data-v="slurp">Slurp</button><button data-v="buffet">Buffet</button><button data-v="mold">Mould</button><button data-v="pancake">Pancake</button><button data-v="merge">Merge</button><button data-v="conveyor">Belt</button><button data-v="pest">Pests</button></div>
     <div class="seg" id="lbMode" style="grid-template-columns:repeat(4,1fr)"><button data-v="duel">Duel</button><button data-v="brawl">Brawl</button><button data-v="brawl8">Big</button><button data-v="online">Online</button></div>
     <div class="seg three" id="lbDiff"><button data-v="0">Easy</button><button data-v="1">Normal</button><button data-v="2">Hard</button></div>
@@ -971,6 +977,11 @@ html.calm .fly{transition:none}html.calm .movepad.reversed{animation:none}html.c
 <div class="overlay sheet" id="ovOnline" hidden>
   <div class="card">
     <div class="cardhead"><h2>Play</h2><button class="x" data-close aria-label="Close"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+    <div class="tourney" id="tourney" hidden>
+      <div class="tyhead"><span class="tyicon" aria-hidden="true">🏆</span><div><b>Friday Night Food Fight</b><span id="tyWhen"></span></div></div>
+      <p class="tychamp" id="tyChamp" hidden></p>
+      <div class="tybtns"><button class="btn primary" id="bTyJoin" type="button">Join the tournament</button><button class="btn" id="bTyBoard" type="button">Standings</button></div>
+    </div>
     <div class="lab">With friends</div>
     <button class="btn primary big" id="bCreate">Create a room<small>Get a code to share with up to 7 friends</small></button>
     <div class="lab" id="roomsLab" hidden>Open rooms <span class="free" id="roomsN"></span></div>
@@ -1026,6 +1037,7 @@ html.calm .fly{transition:none}html.calm .movepad.reversed{animation:none}html.c
     </div>
     <button class="btn primary big" id="gmJoin" hidden>Join the grudge match</button>
     <button class="btn primary big" id="bStart">Start match</button>
+    <div class="lobbytour" id="lobbyTour" role="status" hidden></div>
     <div class="msg" id="lobbyMsg"></div>
   </div>
 </div>
@@ -1121,6 +1133,7 @@ html.calm .fly{transition:none}html.calm .movepad.reversed{animation:none}html.c
 <script src="js/ui/pest.js"></script>
 <script src="js/names.js"></script>
 <script src="js/progress.js"></script>
+<script src="js/tourney.js"></script>
 <script src="js/cosmetics.js"></script>
 <script src="js/tutorial.js"></script>
 <script src="js/app.js"></script>

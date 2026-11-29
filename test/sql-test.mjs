@@ -229,3 +229,23 @@ for(let i=0;i<12;i++)await rp('device-rep02',{t:'device-t'+String(i).padStart(6,
 ok((await db.query(`select count(*)::int n from ff_reports where reporter_device='device-rep02'`)).rows[0].n===10,'at most 10 reports an hour from one device');
 ok(await as('anon','',`select count(*) from ff_reports`).then(()=>false).catch(()=>true),'players can\'t read the reports');
 console.log('v8 done');
+
+// ---- v9: Friday Night Food Fight ----
+const v9=fs.readFileSync(new URL('../supabase/migrations/20261130000011_ff_tourney.sql',import.meta.url),'utf8');
+await db.exec(v9);await db.exec(v9);ok(true,'v9 applies twice');
+{const st=(await db.query(`select ff_tourney_start('2026-12-05 03:00+00') a, ff_tourney_start('2026-12-04 12:00+00') b, ff_tourney_start('2026-12-05 02:00+00') c`)).rows[0];
+ ok(+new Date(st.a)===Date.parse('2026-12-05T02:00:00Z')&&+new Date(st.b)===Date.parse('2026-11-28T02:00:00Z')&&+new Date(st.c)===Date.parse('2026-12-05T02:00:00Z'),'the window starts Saturday 02:00 UTC (Friday evening in Alberta)');}
+await db.query(`update ff_rank_applied set applied_at = now() - interval '30 days'`);   // earlier tests' matches are not tournament matches anyway
+const T=async(mid,fin)=>{for(const u of fin.slice(0,2))await rep(u,mid,fin)};
+await T('T49-aaaa',[U[1],U[2],U[0]]);await T('T49-bbbb',[U[1],U[0]]);await T('ordinary1',[U[2],U[1]]);
+ok((await db.query(`select finish from ff_rank_applied where mid='T49-aaaa'`)).rows[0].finish.length===3,'the agreed finishing order is kept with the result');
+const ws=(await db.query(`select ff_tourney_start() s`)).rows[0].s;
+await db.query(`update ff_rank_applied set applied_at = $1::timestamptz + interval '10 minutes' where mid like 'T49-%' or mid='ordinary1'`,[ws]);
+let tb=(await as('anon','',`select json_agg(t order by rank) j from ff_tourney_board(null,10) t`)).j;
+ok(tb&&tb[0].name==='bob'&&tb[0].points===3&&tb[0].wins===2&&tb.find(x=>x.name==='cat').points===1&&tb.find(x=>x.name==='ann').points===0,'points: one per cook you finish ahead of; ordinary rooms don\'t count ('+tb.map(x=>x.name+':'+x.points).join(', ')+')');
+await db.query(`update ff_rank_applied set applied_at = $1::timestamptz + interval '3 hours' where mid='T49-bbbb'`,[ws]);
+tb=(await as('anon','',`select json_agg(t order by rank) j from ff_tourney_board(null,10) t`)).j;
+ok(tb.find(x=>x.name==='bob').points===2,'matches after the window don\'t count');
+const ch=(await as('anon','',`select ff_tourney_champ() c`)).c;
+ok(Date.now()<Date.parse(ws)+140*60e3?true:ch&&ch.name==='bob','the last finished tournament\'s champion is shown ('+JSON.stringify(ch)+')');
+console.log('v9 done');

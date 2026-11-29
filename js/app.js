@@ -1,6 +1,6 @@
 // Food Fight UI: drawing, input, settings, practice mode and the online lobby.
 (function(){
-const VERSION='1.30.0';
+const VERSION='1.31.0';
 let spec=null; // board being spectated after you're knocked out
 // how far we are between two 60Hz game steps (0..1): drawing uses it so motion is smooth on 90/120/144Hz screens too
 let ALPHA=0,lastDraw=performance.now(),drawDt=16,SIDEW=0;
@@ -1579,7 +1579,7 @@ const lb={kind:'modes',variant:'classic',mode:'duel',d:1,period:'day',req:0};
 const lbKey=()=>(lb.variant!=='classic'?lb.variant+'-':'')+lb.mode;
 function setSeg(id,v){$$(id+' button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.v===String(v))))}
 function openBoard(mode,d){
-  lb.kind=mode==='daily'?'daily':'modes';if(mode==='daily')mode=null;
+  lb.kind=mode==='daily'?'daily':mode==='tourney'?'tourney':'modes';if(mode==='daily'||mode==='tourney')mode=null;
   if(mode){const m=/^(order|stack|shot|boss)-(.+)$/.exec(mode);lb.variant=m?m[1]:'classic';lb.mode=m?m[2]:mode;lb.d=d}
   else lb.variant=prefs.variant;
   openSub('#ovBoard');loadBoard();
@@ -1624,6 +1624,13 @@ async function loadSpecialBoard(list,req){
       const rows=await SCORES.board('daily',1,'today',deviceId,50);if(req!==lb.req)return;
       let html='',prev=0;rows.forEach(r=>{if(r.rank>prev+1&&prev)html+='<li class="gap">⋯</li>';prev=r.rank;html+=row(r.rank,r.name,r.score,(r.won?'Won':'Played')+' · '+dateFmt(r.created_at),r.mine,r.avatar)});
       list.innerHTML=html||'<li class="lbempty">Nobody has played today\'s challenge yet. Be the first!</li>';
+    }else if(lb.kind==='tourney'){
+      const w=TY?TY.at():null,fmt=t=>new Date(t).toLocaleString(undefined,{weekday:'short',month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});
+      // during the night, or after it until next week's starts: this week's standings
+      $('#lbSrc').textContent=w?`Friday Night Food Fight · ${fmt(w.live?w.start:w.next-7*864e5)}`:'Friday Night Food Fight';
+      $('#lbNote').textContent='1 point for every cook you finish ahead of · signed-in cooks in tournament rooms';
+      const {data,error}=await window.FFNet.client().rpc('ff_tourney_board',{p_start:null,p_limit:50});if(req!==lb.req)return;if(error)throw error;
+      list.innerHTML=(data||[]).map(r=>row(r.rank,r.name,r.points,`${r.wins} win${r.wins===1?'':'s'} · ${r.games} match${r.games===1?'':'es'}`,r.mine,'')).join('')||`<li class="lbempty">No tournament matches yet. ${w?'Next one '+fmt(w.live?w.start:w.next)+' for 2 hours: join from Play.':''}</li>`;
     }else{
       $('#lbSrc').textContent='Grudge Rating · this week';$('#lbNote').textContent='Online matches with signed-in cooks · resets Monday';
       const {data,error}=await window.FFNet.client().rpc('ff_rank_board',{p_limit:50});if(req!==lb.req)return;if(error)throw error;
@@ -2225,7 +2232,9 @@ function showConnection(){
   if(!off&&NET)flushScores();
 }
 window.addEventListener('online',showConnection);window.addEventListener('offline',showConnection);
-$('#bOnline').addEventListener('click',()=>{wakeAudio();onlineMsg('');syncSizeLabels();openSub('#ovOnline');setOnlineParts()});
+$('#bOnline').addEventListener('click',()=>{wakeAudio();onlineMsg('');syncSizeLabels();openSub('#ovOnline');setOnlineParts();renderTourney()});
+setInterval(()=>{if(!$('#ovOnline').hidden)renderTourney();const b=$('#bOnline');if(b&&TY)b.classList.toggle('tylive',TY.at().live)},20000);
+try{const b=$('#bOnline');if(b&&TY)b.classList.toggle('tylive',TY.at().live)}catch(e){}
 // play vs AI from the Play screen: same size and skill choices as the practice section
 function syncSizeLabels(){const names=VARIANT_INFO[prefs.variant].sizes;$$('#mode2 button').forEach((b,i)=>{b.firstChild.textContent=names[i];b.setAttribute('aria-pressed',String(+b.dataset.size===pickSize))})}
 $$('#mode2 button').forEach(b=>b.addEventListener('click',()=>{pickMode=b.dataset.m;pickSize=+b.dataset.size;syncSizeLabels();$$('#mode button').forEach(x=>x.setAttribute('aria-pressed',String(+x.dataset.size===pickSize)))}));
@@ -2257,6 +2266,47 @@ async function createRoom(){
   }
 }
 $('#bCreate').addEventListener('click',createRoom);
+/* ---------- Friday Night Food Fight (js/tourney.js): shared tournament rooms of up to 4, host starts automatically ---------- */
+const TY=window.FFTourney||null;
+const inTourneyRoom=()=>!!(TY&&inRoom&&TY.isCode($('#roomCode').textContent));
+let tyChamp=null,tyChampAt=0;
+function renderTourney(){
+  const box=$('#tourney');if(!box||!TY)return;
+  const w=TY.at(),fmt=t=>new Date(t).toLocaleString(undefined,{weekday:'long',hour:'numeric',minute:'2-digit'}),hrs=Math.floor(w.left/36e5),mins=Math.floor(w.left%36e5/6e4);
+  box.hidden=false;
+  $('#tyWhen').textContent=w.live?`Live now · ends in ${hrs?hrs+'h ':''}${mins}m`:`Every ${fmt(w.next)} for 2 hours · next in ${hrs>=24?Math.floor(hrs/24)+'d '+hrs%24+'h':hrs+'h '+mins+'m'}`;
+  $('#bTyJoin').disabled=!w.live;$('#bTyJoin').textContent=w.live?'Join the tournament':'Opens Friday night';
+  if(Date.now()-tyChampAt>6e5&&window.FFNet){tyChampAt=Date.now();try{FFNet.client().rpc('ff_tourney_champ').then(({data})=>{tyChamp=data&&data.name?data:null;renderTourney()}).catch(()=>{})}catch(e){}}
+  const c=$('#tyChamp');c.hidden=!tyChamp;if(tyChamp)c.innerHTML=`Last champion: <b>${esc(NM.show(tyChamp.name))}</b> · ${tyChamp.points} points`;
+}
+async function joinTourney(){
+  const w=TY&&TY.at();if(!w||!w.live)return;
+  if(!myUid()){onlineMsg('Sign in with your Grudge Match Games account to play in the tournament, so your points count.');SOC&&SOC.open&&SOC.open();return}
+  wakeAudio();roomMode='classic';prefs.variant='classic';
+  for(let s=1;s<=TY.SHARDS;s++){
+    const code=TY.code(w.week,s);await enterRoom(code);if(!inRoom)return;
+    await new Promise(r=>setTimeout(r,900));
+    const here=lobbyMembers.filter(m=>m.id!==ME.id);
+    if(here.length<TY.ROOM_SIZE&&!here.some(m=>m.state==='playing'&&here.length>=TY.ROOM_SIZE-1))return;   // a seat here
+    inRoom=false;try{await NET.leave()}catch(e){}
+  }
+  onlineMsg('Every tournament room is full right now. Try again in a minute.');
+}
+$('#bTyJoin').addEventListener('click',()=>{sfx('tap');joinTourney()});
+$('#bTyBoard').addEventListener('click',()=>{sfx('tap');openBoard('tourney')});
+// in a tournament room the host's phone starts the next match on its own: 15 s after two or more cooks are waiting
+let tyAuto=0;
+setInterval(()=>{
+  if(!inTourneyRoom()){tyAuto=0;const n=$('#lobbyTour');if(n)n.hidden=true;return}
+  const w=TY.at(),idle=lobbyMembers.filter(m=>m.state!=='playing'),n=$('#lobbyTour');
+  if(G&&G.online&&!G.over){tyAuto=0;return}
+  n.hidden=false;
+  if(!w.live){n.textContent='The tournament is over for this week. Thanks for playing!';tyAuto=0;return}
+  if(idle.length<2){n.textContent='Tournament room · waiting for another cook to join';tyAuto=0;return}
+  if(!tyAuto)tyAuto=Date.now()+15000;
+  const s=Math.max(0,Math.ceil((tyAuto-Date.now())/1000));n.textContent=`Tournament match starts in ${s}s`;
+  if(s===0&&isHost()){tyAuto=0;botCount=0;$('#bStart').click()}
+},500);
 const codeIn=$('#codeIn');
 codeIn.addEventListener('input',()=>{codeIn.value=codeIn.value.replace(/\D/g,'').slice(0,5);if(codeIn.value.length>=3)onlineMsg('')});
 function tryJoin(){const c=codeIn.value;if(!/^\d{3,5}$/.test(c)){onlineMsg('Room codes are 3 numbers.');return}enterRoom(c)}
@@ -2389,7 +2439,8 @@ $('#bStart').addEventListener('click',()=>{
   const nb=Math.min(botCount,MAX_PLAYERS-roster.length);
   if(nb>0)pickBots(nb,null,[]).forEach((bt,i)=>roster.push({id:`bot:${ME.id}:${i}`,name:bt.name,av:bt.av,bot:true,owner:ME.id}));
   if(roster.length<2){lobbyMsg('Need at least one more cook. Share the code or turn on bots.');return}
-  const m={t:'start',mid:Math.random().toString(36).slice(2,10),seed:Math.floor(Math.random()*2**31),roster,diff:botSkill,delay:3000,variant:roomMode,host:ME.id,boss:pickBoss(roster)};
+  const tour=inTourneyRoom();
+  const m={t:'start',mid:tour?TY.mid(TY.at().week):Math.random().toString(36).slice(2,10),seed:Math.floor(Math.random()*2**31),roster,diff:botSkill,delay:3000,variant:tour?'classic':roomMode,host:ME.id,boss:pickBoss(roster)};
   NET.send(m);onStart(m);
 });
 function pickBoss(roster){const used=new Set(roster.map(r=>r.av));const free=FIGHTERS.filter(a=>!used.has(a));const pool=free.length?free:FIGHTERS;return {av:pool[Math.floor(Math.random()*pool.length)]}}
