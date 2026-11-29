@@ -1,6 +1,6 @@
 // Food Fight UI: drawing, input, settings, practice mode and the online lobby.
 (function(){
-const VERSION='1.32.0';
+const VERSION='1.33.0';
 let spec=null; // board being spectated after you're knocked out
 // how far we are between two 60Hz game steps (0..1): drawing uses it so motion is smooth on 90/120/144Hz screens too
 let ALPHA=0,lastDraw=performance.now(),drawDt=16,SIDEW=0;
@@ -106,13 +106,21 @@ matchMedia('(prefers-color-scheme: light)').addEventListener('change',()=>{if(pr
 const RM_Q=matchMedia('(prefers-reduced-motion: reduce)');
 function calmMotion(){const m=prefs.motion||'auto';return m==='reduced'||(m==='auto'&&RM_Q.matches)}
 try{RM_Q.addEventListener('change',()=>{if((prefs.motion||'auto')==='auto')applyLook()})}catch(e){}
-// ---- vibration (Android browsers; iPhone browsers don't support it, so the setting is hidden there) ----
-const CAN_BUZZ=typeof navigator!=='undefined'&&typeof navigator.vibrate==='function';
+// ---- vibration: the iPhone/Android app uses the phone's haptics engine; Android browsers vibrate; iPhone browsers
+// can't, so the setting is hidden there ----
+const HAPTICS=(()=>{try{const C=window.Capacitor;return C&&C.isNativePlatform&&C.isNativePlatform()&&C.Plugins&&C.Plugins.Haptics||null}catch(e){return null}})();
+const CAN_BUZZ=!!HAPTICS||(typeof navigator!=='undefined'&&typeof navigator.vibrate==='function');
+// how each moment feels in the app: a light tick for matches, heavier thumps for hits and knockouts
+const HAPTIC={match:'LIGHT',chain:'MEDIUM',junk:'HEAVY',incoming:'LIGHT',blender:'MEDIUM',break:'LIGHT',slam:'HEAVY',feast:'MEDIUM',ko:'HEAVY',kod:'HEAVY',knocked:'HEAVY',lose:'HEAVY',stolen:'MEDIUM',freeze:'LIGHT'};
 const BUZZ={match:10,chain:[12,40,18],junk:28,incoming:22,blender:18,break:18,slam:24,feast:[16,40,16],ko:[30,40,50],kod:[60,40,60],knocked:80,lose:90,stolen:30,freeze:20};
 let lastBuzz=0;
 function buzz(n){
   if(!CAN_BUZZ||prefs.buzz===false||!BUZZ[n]||(G&&G.demo))return;
   const t=performance.now();if(t-lastBuzz<90)return;lastBuzz=t;
+  if(HAPTICS){
+    try{if(n==='ko'||n==='kod'||n==='lose')HAPTICS.notification({type:n==='ko'?'SUCCESS':'ERROR'});else HAPTICS.impact({style:HAPTIC[n]||'LIGHT'})}catch(e){}
+    return;
+  }
   try{navigator.vibrate(BUZZ[n])}catch(e){}
 }
 
@@ -2052,7 +2060,7 @@ function startDaily(){
 }
 $('#bDaily').addEventListener('click',()=>{sfx('tap');startDaily()});
 setInterval(()=>{if(!$('#ovStart').hidden)renderDaily()},30000);
-try{renderDaily();renderSeason()}catch(e){}
+try{renderDaily();renderSeason();renderLevel()}catch(e){}
 // after a game: what you earned, and anything a new level opened up
 /* ---------- weekly Grudge Rating: online matches between signed-in cooks ----------
    Every signed-in cook reports the finishing order of the signed-in humans; the server applies it once two

@@ -51,9 +51,15 @@ in-app data deletion used by the apps).
 | No third-party brands, no placeholder art | Icon is upscaled from the 512 px web icon: replace `app/resources/icon-only.png` with a crisp 1024 px original before submitting. |
 | Works offline or fails politely | Practice works offline; online, leaderboards and sign-in show messages when offline. |
 
+## Done in the app
+- Haptics: the app uses the phone's haptics engine (light ticks for matches, heavier hits for trash and KOs),
+  following the Vibration setting, which now also shows on iPhone in the app.
+- Store listing text and screenshots: `docs/STORE_LISTING.md`, images in `app/store/`.
+
 ## Not done yet (later passes)
 - Live updates (OTA). For now every game update needs a new store build: run the workflow after a release.
-- Push notifications for invites (web invites still arrive while the app is open).
+- Push notifications for invites and "your daily is ready". Needs, from you: an APNs key (Apple Developer >
+  Keys > Apple Push Notifications service) and a Firebase project for Android. Then: add
+  `@capacitor/push-notifications`, save each phone's token in Supabase, and a Supabase Edge Function that sends a
+  push when a `gm_invites` row is created. Web invites already arrive while the game is open.
 - Invite links opening the app (`/.well-known/apple-app-site-association` and `assetlinks.json`).
-- Haptics through `@capacitor/haptics` (the web vibration setting works on Android already).
-- Store screenshots and listing text (`docs/STORE_LISTING.md`).

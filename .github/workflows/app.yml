@@ -115,7 +115,7 @@ jobs:
           npx cap add ios
           npm run cap:assets -- --ios
           npx cap sync ios
-      - name: Portrait only, no encryption questions
+      - name: Portrait, iPhone only, no encryption questions
         run: |
           P=ios/App/App/Info.plist
           /usr/libexec/PlistBuddy -c "Delete :UISupportedInterfaceOrientations" $P || true
@@ -123,6 +123,8 @@ jobs:
           /usr/libexec/PlistBuddy -c "Add :UISupportedInterfaceOrientations:0 string UIInterfaceOrientationPortrait" $P
           /usr/libexec/PlistBuddy -c "Delete :UISupportedInterfaceOrientations~ipad" $P || true
           /usr/libexec/PlistBuddy -c "Add :ITSAppUsesNonExemptEncryption bool false" $P || true
+          # iPhone only: no iPad build, so the store doesn't ask for iPad screenshots
+          sed -i '' 's/TARGETED_DEVICE_FAMILY = "1,2";/TARGETED_DEVICE_FAMILY = 1;/g' ios/App/App.xcodeproj/project.pbxproj
       - name: Compile check (no signing keys yet)
         if: env.HAS_ASC != 'true'
         working-directory: app/ios/App
