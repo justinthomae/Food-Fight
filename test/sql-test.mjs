@@ -206,3 +206,26 @@ ok(left.s===0&&left.x===0&&left.r===0&&left.p===0&&left.d===0,'Ann\'s Food Fight
 ok(left.bt===1,'her profile in another Grudge Match game is kept');
 r=(await as('anon','',`select ff_delete_my_data(null) r`).catch(()=>({r:{ok:false}}))).r;ok(!r||r.ok===false,'signed out, nothing can be deleted');
 console.log('v7 done');
+
+// ---- v8: name filter (same answers as js/names.js) and player reports ----
+const v8=fs.readFileSync(new URL('../supabase/migrations/20261129000010_ff_safety.sql',import.meta.url),'utf8');
+await db.exec(v8);await db.exec(v8);ok(true,'v8 applies twice');
+{await import('../js/names.js');const N=globalThis.FFNames;
+ const corpus=['fuck','F.U.U.C.K','fvck you','sh1tlord','n1gg3r','BigRapeGuy','rape','Nazi','kys','A$$hole','b!tch','Spic','tits','rapist','Pénis','Fuck Shiitake',
+   'Cassidy','Hancock','Dickens','Grapes','GrapeKing','SpicyChef','Torpedo','Therapist','Swanky','Thorny','PrincessTina','Niger','Peacock','Justin','Sprinkles','Shiitake','Zoë','José','Cook',''];
+ const diff=[];for(const n of corpus){const r=(await db.query('select ff_name_bad($1) b',[n])).rows[0].b;if(r!==N.bad(n))diff.push(n+':'+r)}
+ ok(diff.length===0,'the database filter agrees with the game on '+corpus.length+' names'+(diff.length?' (differs: '+diff.join(', ')+')':''));}
+r=await sub7('device-name1','classic-duel'.replace('classic-',''),900,{});
+await db.query(`update ff_scores set name='Bob' where device_id='device-name1'`);
+ok((await db.query(`select name from ff_scores where device_id='device-name1'`)).rows[0].name==='Bob','a fine name is kept');
+await db.query(`update ff_scores set name='Sh1tHead' where device_id='device-name1'`);
+ok((await db.query(`select name from ff_scores where device_id='device-name1'`)).rows[0].name==='Cook','a bad name is saved as Cook');
+const rp=(dev,o={})=>as('anon','',`select ff_report_player($1,$2,$3,$4,$5,$6) r`,[dev,o.t||'device-bad01','',o.n||'Rude',o.r||'name','room ABCD']).then(x=>x.r);
+r=await rp('device-rep01');ok(r.ok&&!r.duplicate,'a report is filed');
+r=await rp('device-rep01');ok(r.ok&&r.duplicate,'the same report again is not filed twice');
+r=await rp('device-rep01',{r:'spam'});ok(!r.ok,'only known reasons');
+r=await rp('device-rep01',{t:'device-rep01'});ok(!r.ok,'you can\'t report yourself');
+for(let i=0;i<12;i++)await rp('device-rep02',{t:'device-t'+String(i).padStart(6,'0')});
+ok((await db.query(`select count(*)::int n from ff_reports where reporter_device='device-rep02'`)).rows[0].n===10,'at most 10 reports an hour from one device');
+ok(await as('anon','',`select count(*) from ff_reports`).then(()=>false).catch(()=>true),'players can\'t read the reports');
+console.log('v8 done');

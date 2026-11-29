@@ -103,6 +103,7 @@ function fakeSupabase(){
       if(fn==='gm_respond_invite'){const uid=A.uid(),r=(DB.gm_cross_invites||[]).find(x=>x.id===a.p_invite&&x.to_user===uid),st={now:'accepted',later:'later',decline:'declined'}[a.p_choice];
         if(!r||!st)return{data:null,error:{message:'invite not found'}};crossLog.push(a);r.status=st;return{data:r.join_url,error:null}}
       // weekly Grudge Rating, as ff_report_match behaves: applied once two cooks in the match agree on the order
+      if(fn==='ff_report_player'){rpcLog.push({fn,args:a});return{data:{ok:true},error:null}}
       if(fn==='ff_delete_my_data'){if(!A.uid())return{data:{ok:false},error:null};deleted.push({uid:A.uid(),dev:a.p_device_id});return{data:{ok:true},error:null}}
       if(fn==='ff_my_rating'){const r=RAT[A.uid()]||{rating:1000,games:0};return{data:{rating:r.rating,games:r.games,wins:0},error:null}}
       if(fn==='ff_report_match'){const uid=A.uid(),f=a.p_finish||[];if(!uid)return{data:{ok:false,reason:'signin'},error:null};if(!f.includes(uid))return{data:{ok:false,reason:'not_in_match'},error:null};
@@ -248,6 +249,23 @@ const check=(cond,msg)=>{console.log((cond?'PASS ':'FAIL ')+msg);if(!cond)proces
   check(host.w.document.querySelectorAll('#seats li:not(.empty):not(.bot)').length===2,'host sees 2 humans seated');
   check(host.$('#bStart').hidden===false&&guest.$('#bStart').hidden===true,'only host has Start');
   check(/Waiting for Justin/.test(guest.$('#lobbyMsg').textContent),'guest sees waiting message');
+  // safety: an offensive name reaches nobody, and the host can report and block the guest
+  guest.$('#lobbyName').value='Sh1tHead';guest.$('#lobbyName').dispatchEvent(new guest.w.Event('input'));await sleep(800);
+  {const names=[...host.w.document.querySelectorAll('#seats li .nm')].map(e=>e.textContent);
+   check(names.includes('Cook')&&!names.some(n=>/sh1t/i.test(n)),'an offensive name shows as "Cook" to the room ('+names.join(', ')+')');
+   check(guest.$('#lobbyName').getAttribute('aria-invalid')==='true'&&!guest.$('#nameBad').hidden,'the player is told to pick another name');}
+  guest.$('#lobbyName').value='Sam';guest.$('#lobbyName').dispatchEvent(new guest.w.Event('input'));await sleep(800);
+  {const more=[...host.w.document.querySelectorAll('#seats li')].find(li=>/Sam/.test(li.textContent));
+   check(!!(more&&more.querySelector('.seatmore'))&&!host.w.document.querySelector('#seats li .seatmore[aria-label*="Justin"]'),'a Report/Block button on other cooks, not yourself');
+   more.querySelector('.seatmore').click();await sleep(50);
+   check(!host.$('#cookSheet').hidden&&host.$('#csName').textContent==='Sam','the sheet opens for Sam');
+   host.$('#csReport').click();host.$('#csReasons [data-r="name"]').click();await sleep(200);
+   check(rpcLog.some(c=>c.fn==='ff_report_player'&&c.args.p_reason==='name'&&c.args.p_target_name==='Sam'&&/^room /.test(c.args.p_context)),'the report is sent with the reason and room');
+   check(/Thanks/.test(host.$('#csMsg').textContent),'the reporter is thanked');
+   host.$('#csBlock').click();await sleep(100);
+   check([...host.w.document.querySelectorAll('#seats li')].some(li=>/Blocked cook/.test(li.textContent))&&!/Sam/.test(host.$('#seats').textContent),'blocking hides their name');
+   host.$('#csBlock').click();host.$('#csClose').click();await sleep(100);
+   check(host.$('#cookSheet').hidden&&/Sam/.test(host.$('#seats').textContent),'unblocking brings it back');}
   setBots(host,0);
   host.$('#bStart').click();
   await sleep(100);

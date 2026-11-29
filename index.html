@@ -528,6 +528,16 @@ button.nextbox:active{background:var(--gold)}
 .seats{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:0;padding:0;list-style:none}
 .seats li{display:flex;align-items:center;gap:7px;background:var(--well);border-radius:12px;padding:7px 9px;font-weight:700;font-size:14px;min-width:0;white-space:nowrap;overflow:hidden}
 .seats li .nm{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.seats li .seatmore{flex:none;min-width:36px;min-height:36px;margin:-6px -6px -6px 2px;border:0;border-radius:10px;background:none;color:var(--muted);font:800 18px/1 var(--body,system-ui);cursor:pointer}
+.seats li .seatmore:focus-visible{outline:2px solid var(--gold)}
+.namebad{margin:6px 0 0;font-size:12px;color:var(--gold)}
+input[aria-invalid="true"]{outline:2px solid var(--gold)}
+.cooksheet{position:fixed;inset:0;z-index:60;display:flex;align-items:flex-end;justify-content:center;background:rgba(5,7,15,.55);padding:16px}
+.cooksheet[hidden]{display:none}
+.csbox{width:min(420px,100%);background:var(--panel);border-radius:20px;padding:14px 14px 10px;box-shadow:0 10px 40px rgba(0,0,0,.5);margin-bottom:env(safe-area-inset-bottom,0px)}
+.cshead{display:flex;align-items:center;gap:10px;font-size:16px;margin-bottom:12px}.cshead img{width:40px;height:40px}.cshead .cx{margin-left:auto;min-width:44px;min-height:44px;background:none;border:0;color:var(--muted);font-size:24px}
+.csbtns{display:grid;grid-template-columns:1fr 1fr;gap:8px}.csbtns .btn{min-height:48px}
+.csmsg{min-height:1.4em;margin:10px 2px 2px;font-size:13px;color:var(--muted)}
 .seats li span{margin-left:auto;flex:none;font-size:9px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
 .seats li.empty{background:transparent;border:2px dashed var(--line);color:var(--muted);font-weight:600}
 .seats .dot{width:10px;height:10px;border-radius:50%;background:var(--gold);flex:none}
@@ -776,7 +786,7 @@ html.calm .fly{transition:none}html.calm .movepad.reversed{animation:none}html.c
     <button class="lvchip" id="lvChip" type="button" aria-label="Your cook level"><b id="lvNum">Lv 1</b><span id="lvTitle">Line Cook</span><i class="xpbar" aria-hidden="true"><i id="lvFill"></i></i><small id="lvXp"></small></button>
     <div class="lab">Your fighter</div>
     <div class="picker" id="picker"></div>
-    <div class="field"><label class="lab" for="nameIn">Your name · shown on leaderboards</label><input id="nameIn" maxlength="14" autocomplete="nickname" spellcheck="false"></div>
+    <div class="field"><label class="lab" for="nameIn">Your name · shown on leaderboards</label><input id="nameIn" maxlength="14" autocomplete="nickname" spellcheck="false" aria-describedby="nameBad"><p class="namebad" id="nameBad" hidden>Other players will see “Cook”. Pick another name.</p></div>
     <button class="daily" id="bDaily" type="button"><span class="dsun" aria-hidden="true">&#9728;</span><span class="dtxt"><b>Daily challenge</b><small id="dailySub">Same match for everyone today</small></span><span class="dstreak" id="dailyStreak" hidden></span><span class="dgo">Play</span></button>
     <div class="lab">Game mode</div>
     <div class="variants" id="variants" role="radiogroup" aria-label="Game mode"></div>
@@ -1009,6 +1019,11 @@ html.calm .fly{transition:none}html.calm .movepad.reversed{animation:none}html.c
 <div class="toast invitetoast" id="inviteToast" hidden><p></p><button class="btn primary" id="inviteJoin" type="button">Join</button><button class="btn" id="inviteNo" type="button">Not now</button></div>
 <div class="emotemenu" id="emoteMenu" hidden role="menu" aria-label="Emotes"><div class="emolist" id="emoteList"></div><button class="emomute" id="emoteMute" type="button" aria-pressed="false">Hide emotes from others</button></div>
 <div class="toast coach tut" id="tut" hidden role="dialog" aria-live="polite" aria-labelledby="tutHead"><p><span class="tutstep" id="tutStep"></span><b id="tutHead"></b><span id="tutText"></span></p><div class="tutbtns"><button class="btn primary" id="bTutGo" type="button" hidden></button><button class="btn" id="bTutSkip" type="button">Skip</button></div></div>
+<div class="cooksheet" id="cookSheet" hidden role="dialog" aria-modal="true" aria-labelledby="csName"><div class="csbox">
+  <div class="cshead"><span id="csAv"></span><b id="csName"></b><button class="gmi-x cx" id="csClose" type="button" aria-label="Close">×</button></div>
+  <div id="csMain" class="csbtns"><button class="btn" id="csReport" type="button">Report</button><button class="btn" id="csBlock" type="button">Block</button></div>
+  <div id="csReasons" class="csbtns csreasons" hidden><button class="btn" data-r="name" type="button">Offensive name</button><button class="btn" data-r="harassment" type="button">Harassment</button><button class="btn" data-r="cheating" type="button">Cheating</button><button class="btn" data-r="other" type="button">Something else</button></div>
+  <p class="csmsg" id="csMsg" role="status" aria-live="polite"></p></div></div>
 <div class="tutglow" id="tutGlow" hidden aria-hidden="true"></div><div class="tuthand" id="tutHand" hidden aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M9 11V4.5a1.5 1.5 0 0 1 3 0V10m0-1.5a1.5 1.5 0 0 1 3 0V11m0-1a1.5 1.5 0 0 1 3 0v4.5c0 3.6-2.4 6.5-6 6.5h-.6c-2 0-3.4-.8-4.6-2.3L4.2 15a1.5 1.5 0 0 1 2.3-1.9L9 15.5" fill="#FFF" stroke="#2A1A12" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
 <div class="toast coach" id="coach" hidden role="status" aria-live="polite"><p><b id="coachHead">First time here</b><span id="coachText"></span></p><button class="btn" id="bCoachSkip" type="button">Skip</button></div>
 <div class="toast" id="outToast" hidden><p id="outText">You placed 3rd. Watching the rest of the match.</p><button class="btn primary" id="bFF" hidden>Fast forward</button><button class="btn" id="bOutLeave">Lobby</button></div>
@@ -1069,6 +1084,7 @@ html.calm .fly{transition:none}html.calm .movepad.reversed{animation:none}html.c
 <script src="js/ui/merge.js"></script>
 <script src="js/ui/conveyor.js"></script>
 <script src="js/ui/pest.js"></script>
+<script src="js/names.js"></script>
 <script src="js/progress.js"></script>
 <script src="js/tutorial.js"></script>
 <script src="js/app.js"></script>

@@ -20,7 +20,7 @@ window.FFSocial=(function(){
     gameName=g=>GAMES[g]||String(g||'').replace(/^./,c=>c.toUpperCase()),PIC_RE=/^https:\/\/zhfkcjzajazsrpqeyaea\.supabase\.co\/storage\/v1\/object\/public\/uploads\/[0-9a-f-]{36}\/[A-Za-z0-9_./-]{1,120}$/;
   let sb=null,bridge=null,user=null,me=null,prof=null,fprofs=new Map(),rows=[],people=new Map(),bt=new Map(),pres=new Map(),ch=null,fch=null,lastTrack='',
     searchRes=null,searchQ='',busy=false,msg='',view='list',pendingInvite=null,toastT=null,authMode='in',ready=false,tick=null;
-  const nameOf=p=>{if(!p)return'Player';const f=p.id&&(user&&p.id===user.id?prof:fprofs.get(p.id));return(f&&f.display_name)||p.display_name||p.username||'Player'};
+  const nameOf=p=>{if(!p)return'Player';const f=p.id&&(user&&p.id===user.id?prof:fprofs.get(p.id));const n=(f&&f.display_name)||p.display_name||p.username||'Player';return window.FFNames?FFNames.show(n,'Player'):n};
   // each player's Food Fight picture: the fighter on their Food Fight profile (never their BoomTown or other games' picture)
   const picOf=p=>{if(!p||!p.id)return'';const f=user&&p.id===user.id?prof:fprofs.get(p.id),a=f&&f.avatar||'';
     if(a.startsWith('av:'))return bridge&&bridge.face?bridge.face(a.slice(3)):'';return PIC_RE.test(a)?a:''};
@@ -45,6 +45,7 @@ window.FFSocial=(function(){
       window.GMInvites.init({supabase:sb,game:APP,gameName:'Food Fight',myName:()=>nameOf(me),
         isBusy:()=>bridge.busy?bridge.busy():bridge.state().st==='playing',
         joinHere:inv=>{if(!/^\d{3,5}$/.test(String(inv.code||'')))return false;const s=bridge.state();if(s.code===String(inv.code))return true;bridge.join(String(inv.code));return true},
+        skip:inv=>!!(bridge.blockedUid&&bridge.blockedUid(inv.from_user)),
         sound:()=>bridge.sfx&&bridge.sfx('earn')});
       window.GMInvites.onChange(()=>{if(view==='invite')render()});
     }

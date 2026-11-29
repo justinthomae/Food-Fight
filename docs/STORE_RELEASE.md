@@ -43,7 +43,7 @@ in-app data deletion used by the apps).
 |---|---|
 | Sign in with Apple if Google/Facebook sign-in is offered | The app shows **email sign-in only** (the web Google/Facebook buttons are hidden in the app, because their redirect can't return to it), so Sign in with Apple isn't required. Adding native Google + Apple sign-in later is the Broadside pattern. |
 | In-app account deletion | Friends → **Delete my Food Fight data** (`ff_delete_my_data`). The shared Grudge Match login stays and the screen says so. |
-| User-generated content | No free-text chat; emotes are fixed lines. Player names are free text (14 characters) and shown to others: a name filter plus Report/Block on the player card are still to do before submitting. |
+| User-generated content | No free-text chat; emotes are fixed lines. Player names go through a filter (`js/names.js`, same list on the server) and offensive ones show as "Cook". **Report** and **Block** are on every other cook in a room (⋯ next to their name). Reports land in the `ff_reports` table: check it daily and set `status`. |
 | Purchases / ads | None. |
 | Privacy policy | `https://foodfight.grudgematchgames.com/privacy.html`, linked in Settings. |
 | Privacy answers | Data linked to the user: email, user id, name, gameplay content (scores), friends. Not used for tracking. No analytics, no ads. |

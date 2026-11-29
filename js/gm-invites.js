@@ -59,6 +59,7 @@
   function where(inv){return inv.game===opt.game?'':` <b>${esc(inv.game_name||inv.game)}</b>`}
   function offer(inv){
     if(!live(inv)||inv.status!=='pending')return;
+    if(opt.skip&&opt.skip(inv))return;   // e.g. from someone this player blocked
     if(shown&&shown.inv.id===inv.id)return;
     if(queue.some(q=>q.id===inv.id))return;
     queue.push(inv);next();

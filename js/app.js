@@ -1,6 +1,6 @@
 // Food Fight UI: drawing, input, settings, practice mode and the online lobby.
 (function(){
-const VERSION='1.26.0';
+const VERSION='1.27.0';
 let spec=null; // board being spectated after you're knocked out
 // how far we are between two 60Hz game steps (0..1): drawing uses it so motion is smooth on 90/120/144Hz screens too
 let ALPHA=0,lastDraw=performance.now(),drawDt=16,SIDEW=0;
@@ -628,6 +628,7 @@ function onEmote(m){
   if(prefs.noEmotes||!G)return;
   const i=m.e,b=G.byId(m.id),now=Date.now();
   if(!Number.isInteger(i)||i<0||i>=EMO.length||!b||!b.remote||b.isBot||b===G.player)return;
+  if(isBlocked({id:b.id,uid:b.uid}))return;
   if(emoteIn[b.owner]&&now-emoteIn[b.owner]<2500)return;emoteIn[b.owner]=now;
   bubble(b,EMO[i].t,'emote');
 }
@@ -1582,7 +1583,7 @@ async function loadBoard(){
   const list=$('#lbList'),req=++lb.req;
   if(!modes)return loadSpecialBoard(list,req);
   const meta=r=>`${lb.variant==='boss'?(r.won?'Boss beaten':'Boss won'):(r.max_chain||r.chain||1)+'-chain · '+(r.won?'Won':placeName(r.place||2))}`;
-  const row=(rank,name,score,sub,mine,av)=>`<li${mine?' class="mine"':''}><span class="rk">${rank}</span><div class="who">${av?avImg(av):''}<div><b>${esc(name)}</b><span>${sub}</span></div></div><span class="sc">${score}</span></li>`;
+  const row=(rank,name,score,sub,mine,av)=>`<li${mine?' class="mine"':''}><span class="rk">${rank}</span><div class="who">${av?avImg(av):''}<div><b>${esc(NM.show(name))}</b><span>${sub}</span></div></div><span class="sc">${score}</span></li>`;
   if(!SCORES||navigator.onLine===false){
     $('#lbSrc').textContent='Your games on this device';$('#lbNote').textContent=SCORES?'Offline':'';
     const rows=localScores[boardKey(lbKey(),lb.d)]||[];
@@ -1604,7 +1605,7 @@ async function loadBoard(){
 }
 // the daily challenge (today's board) and the weekly ranked table (signed-in online players)
 async function loadSpecialBoard(list,req){
-  const row=(rank,name,score,sub,mine,av)=>`<li${mine?' class="mine"':''}><span class="rk">${rank}</span><div class="who">${av?avImg(av):''}<div><b>${esc(name)}</b><span>${sub}</span></div></div><span class="sc">${score}</span></li>`;
+  const row=(rank,name,score,sub,mine,av)=>`<li${mine?' class="mine"':''}><span class="rk">${rank}</span><div class="who">${av?avImg(av):''}<div><b>${esc(NM.show(name))}</b><span>${sub}</span></div></div><span class="sc">${score}</span></li>`;
   if(!SCORES||navigator.onLine===false){list.innerHTML='<li class="lbempty">Connect to the internet to see this board.</li>';$('#lbSrc').textContent='';$('#lbNote').textContent='';return}
   list.innerHTML='<li class="lbempty">Loading…</li>';
   try{
@@ -1640,6 +1641,44 @@ function startPractice(d,mode,size){
   const coach=coachWanted(prefs.variant);if(coach)G.holdBots=true;
   showMatchup(1,()=>{if(G){G.paused=false;G.waiting=false;if(coach)startCoach(G)}});
 }
+/* ---------- player safety: names, blocking and reports ----------
+   Names other cooks see go through FFNames (js/names.js; the server applies the same filter). Blocking is kept on
+   this phone (device ids and account ids): a blocked cook's name and emotes are hidden and their invites ignored.
+   Reports go to ff_reports through ff_report_player() for review. */
+const NM=window.FFNames||{show:n=>String(n==null?'':n),bad:()=>false};
+function rosterName(r){const n=String(r.name||'Cook').slice(0,14);return !r.bot&&isBlocked({id:String(r.id),uid:r.uid})?'Blocked cook':NM.show(n)}
+function blockList(){const b=prefs.blocked||{};return {ids:Array.isArray(b.ids)?b.ids:[],uids:Array.isArray(b.uids)?b.uids:[]}}
+function isBlocked(m){if(!m)return false;const b=blockList();return !!((m.id&&b.ids.includes(String(m.id)))||(m.uid&&b.uids.includes(String(m.uid))))}
+function setBlocked(m,on){
+  const b=blockList(),f=(arr,v)=>v?(on?(arr.includes(v)?arr:[...arr,v].slice(-200)):arr.filter(x=>x!==v)):arr;
+  prefs.blocked={ids:f(b.ids,m.id&&String(m.id)),uids:f(b.uids,m.uid&&String(m.uid))};savePrefs();
+  if(inRoom)renderLobby();
+}
+let sheetFor=null;
+function openCookSheet(m,context){
+  sheetFor={m,context:String(context||'').slice(0,80)};
+  const el=$('#cookSheet');$('#csName').textContent=m.name||'Cook';$('#csAv').innerHTML=avImg(m.av);
+  $('#csMsg').textContent='';$('#csReasons').hidden=true;$('#csMain').hidden=false;
+  $('#csBlock').textContent=isBlocked(m)?'Unblock':'Block';
+  el.hidden=false;$('#csReport').focus();
+}
+function closeCookSheet(){$('#cookSheet').hidden=true;sheetFor=null}
+async function sendReport(reason){
+  const s=sheetFor;if(!s)return;
+  $('#csReasons').hidden=true;$('#csMsg').textContent='Sending…';
+  let ok=false;
+  try{const sb=window.FFNet&&FFNet.client();if(sb){const {data,error}=await sb.rpc('ff_report_player',{p_device_id:deviceId,p_target_device:s.m.id||'',p_target_uid:s.m.uid||'',p_target_name:String(s.m.name||''),p_reason:reason,p_context:s.context});ok=!error&&data&&data.ok}}catch(e){}
+  if(sheetFor!==s)return;
+  $('#csMsg').textContent=ok?'Thanks. We’ll look at it within a day. Blocking hides them from you right away.':'Couldn’t send the report right now. You can still block them.';
+  $('#csMain').hidden=false;
+}
+$('#csReport').addEventListener('click',()=>{$('#csMain').hidden=true;$('#csReasons').hidden=false;$('#csMsg').textContent='What’s wrong?';sfx('tap')});
+$$('#csReasons [data-r]').forEach(b=>b.addEventListener('click',()=>{sfx('tap');sendReport(b.dataset.r)}));
+$('#csBlock').addEventListener('click',()=>{if(!sheetFor)return;const on=!isBlocked(sheetFor.m);setBlocked(sheetFor.m,on);sfx('tap');
+  $('#csBlock').textContent=on?'Unblock':'Block';$('#csMsg').textContent=on?'Blocked. Their name, emotes and invites are hidden from you.':'Unblocked.'});
+$('#csClose').addEventListener('click',()=>{closeCookSheet();sfx('tap')});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#cookSheet').hidden)closeCookSheet()});
+
 /* ---------- first-time tutorial: a few prepared Classic boards, one move each (lessons in js/tutorial.js) ----------
    Only for brand-new cooks (no scores, not a veteran), once; Settings can replay it. The rival is held, the stack
    only moves when you raise it, and you can't be knocked out. Nothing here is scored or sent anywhere. */
@@ -1950,7 +1989,11 @@ const nameIn=$('#nameIn');
 ME.name=prefs.name||('Cook '+(100+Math.floor(Math.random()*900)));
 nameIn.value=prefs.name||'';nameIn.placeholder=ME.name;
 function setMyName(raw,from){
-  const v=String(raw).trim().slice(0,14);prefs.name=v;savePrefs();ME.name=v||nameIn.placeholder;
+  const v=String(raw).trim().slice(0,14);prefs.name=v;savePrefs();
+  // a name that's a slur or strong profanity stays on this phone; everyone else sees "Cook"
+  const bad=NM.bad(v);ME.name=bad?'Cook':v||nameIn.placeholder;
+  [nameIn,$('#lobbyName')].forEach(el=>{if(!el)return;el.setAttribute('aria-invalid',String(bad));el.title=bad?'Pick another name: other players will see "Cook"':''});
+  $('#nameBad').hidden=!bad;
   if(from!==nameIn)nameIn.value=v;
   const ln=$('#lobbyName');if(ln&&from!==ln)ln.value=v;
   if(NET&&inRoom){clearTimeout(setMyName.t);setMyName.t=setTimeout(()=>{NET.setProfile({name:ME.name});renderLobby()},400)}
@@ -2196,7 +2239,10 @@ function renderLobby(){
   seated.forEach((m,i)=>{
     const li=document.createElement('li');
     const tag=m.state==='playing'?'In a match':i===0?'Host':m.id===ME.id?'You':'';
-    li.innerHTML=`${avImg(m.id===ME.id?prefs.av:m.av)}<b class="nm">${esc(m.name)}${m.id===ME.id&&i===0?' (you)':''}</b><span>${tag}</span>`;
+    const blk=m.id!==ME.id&&isBlocked(m);
+    li.innerHTML=`${avImg(m.id===ME.id?prefs.av:m.av)}<b class="nm">${esc(blk?'Blocked cook':m.name)}${m.id===ME.id&&i===0?' (you)':''}</b><span>${blk?'Blocked':tag}</span>`+
+      (m.id!==ME.id?`<button class="seatmore" type="button" aria-label="Report or block ${esc(m.name)}">⋯</button>`:'');
+    if(m.id!==ME.id)li.querySelector('.seatmore').addEventListener('click',()=>openCookSheet(m,'room '+$('#roomCode').textContent));
     ul.appendChild(li);
   });
   const hostView=isHost(),target=Math.min(MAX_PLAYERS,Math.max(2,seated.length+Math.min(botCount,MAX_PLAYERS-seated.length)+1));
@@ -2259,7 +2305,7 @@ function onStart(m){
   // build the match now so everyone sees boards during the countdown
   G=new Game('online',Math.max(0,Math.min(2,m.diff|0)),Object.assign({},baseHooks,{
     send:x=>{x.mid=m.mid;NET.send(x)}
-  }),false,{roster:m.roster.map(r=>({id:String(r.id),name:String(r.name||'Cook').slice(0,14),av:String(r.av||''),bot:!!r.bot,uid:!r.bot&&/^[0-9a-f-]{36}$/i.test(r.uid||'')?r.uid:'',owner:r.owner?String(r.owner):undefined})),myId:ME.id,seed:m.seed>>>0,variant,hostId:m.host?String(m.host):null,boss:m.boss&&FIGHTERS.includes(m.boss.av)?{av:m.boss.av}:null});
+  }),false,{roster:m.roster.map(r=>({id:String(r.id),name:rosterName(r),av:String(r.av||''),bot:!!r.bot,uid:!r.bot&&/^[0-9a-f-]{36}$/i.test(r.uid||'')?r.uid:'',owner:r.owner?String(r.owner):undefined})),myId:ME.id,seed:m.seed>>>0,variant,hostId:m.host?String(m.host):null,boss:m.boss&&FIGHTERS.includes(m.boss.av)?{av:m.boss.av}:null});
   G.mid=m.mid;G.champId=m.champ||null;G.paused=true;G.waiting=true;
   rackIds='~';trayKey='~';plating=null;buildOpps();renderRack();resize();
   showMatchup(Math.max(1,Math.round((m.delay||3000)/1000)),()=>{if(G&&G.mid===m.mid){G.paused=false;G.waiting=false}});
@@ -2426,6 +2472,7 @@ if(SOC){
     shareLink:()=>shareRoomLink(),
     // first sign-in on this device: play under your account name unless you've picked one
     deviceId:()=>deviceId,
+    blockedUid:uid=>isBlocked({uid}),
     // account deletion: this device forgets its Food Fight progress and scores too
     dataDeleted(){['ff-progress','ff-scores','ff-daily','ff-coached'].forEach(k=>{try{localStorage.removeItem(k)}catch(e){}});localScores={};if(PROG)PROG._reset({xp:0,veteran:false});refreshLocks();renderLevel();renderDaily()},
     signedIn(name){if(!prefs.name&&name){setMyName(name);nameIn.value=prefs.name}if(NET&&inRoom)Promise.resolve(NET.setProfile({uid:myUid()})).catch(()=>{});setTimeout(fetchRating,500);if(PROG&&window.FFNet){try{PROG.link(window.FFNet.client(),deviceId,progNames())}catch(e){}}},
